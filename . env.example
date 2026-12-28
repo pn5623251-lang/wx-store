@@ -1,0 +1,27 @@
+# WX STORE — exemplo de configuração. COPIE este arquivo para ".env"
+# e preencha os valores de verdade. NUNCA suba o arquivo ".env"
+# para o GitHub. NUNCA mande estes valores por WhatsApp, foto ou chat.
+#
+# Onde pegar cada valor:
+# - DATABASE_URL: painel do Neon, depois de criar o banco grátis.
+#   Começa com postgres:// ... É o endereço do banco. Sem ele, o
+#   servidor liga, mas a loja não funciona (só o /saude responde).
+# - SESSION_SECRET: uma frase longa e secreta, inventada por você.
+#   Ela assina o cookie de quem entrou. Se trocar, todo mundo
+#   precisa entrar de novo. No Render, o render.yaml já gera uma.
+# - BASE_URL: o endereço que o Render der, por exemplo
+#   https://wx-store-servidor.onrender.com (troque pelo endereço
+#   de verdade depois). No computador, deixe http://localhost:3000.
+# - DONA_EMAIL: o e-mail da dona da loja. Só esse e-mail vê o painel
+#   da dona. Não mude sem motivo.
+# - SAQUE_MINIMO_CENTAVOS: saque mínimo em centavos. 2000 = R$ 20,00.
+#
+# NÃO existe Client ID nem segredo do Google aqui: o botão
+# "Continuar com o Google" ainda não foi ligado de verdade.
+
+DATABASE_URL=
+SESSION_SECRET=troque-esta-frase-por-uma-longa-e-secreta
+BASE_URL=http://localhost:3000
+DONA_EMAIL=wxgames.oficial@gmail.com
+SAQUE_MINIMO_CENTAVOS=2000
+PORT=3000
