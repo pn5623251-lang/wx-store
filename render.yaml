@@ -1,0 +1,28 @@
+# WX STORE — arquivo do Render (Blueprint).
+# Quando este projeto estiver no GitHub, o Render lê este arquivo
+# e cria o serviço sozinho, com os comandos certos.
+# Plano grátis: sem cartão, 750 horas por mês, dorme após 15 minutos
+# sem visita e acorda em cerca de 1 minuto na próxima visita.
+#
+# ATENÇÃO: o banco NÃO é o Postgres do Render. O Postgres grátis do
+# Render expira em 30 dias e APAGA os dados. O banco é o Neon
+# (plano grátis), e o endereço dele vai em DATABASE_URL.
+services:
+  - type: web
+    name: wx-store-servidor
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /saude
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: BASE_URL
+        sync: false
+      - key: DONA_EMAIL
+        value: wxgames.oficial@gmail.com
+      - key: SAQUE_MINIMO_CENTAVOS
+        value: 2000
