@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WX STORE — jogos de navegador</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; margin: 0; background: #141414; color: #f2f2f2; line-height: 1.5; }
+  header { padding: 16px; border-bottom: 1px solid #333; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  header h1 { margin: 0; font-size: 20px; letter-spacing: 1px; }
+  main { max-width: 720px; margin: 0 auto; padding: 16px; }
+  .card { border: 1px solid #333; border-radius: 12px; padding: 16px; margin: 12px 0; background: #1d1d1d; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .jogo { border: 1px solid #333; border-radius: 12px; padding: 12px; background: #1d1d1d; cursor: pointer; }
+  .jogo img { width: 100%; border-radius: 8px; display: block; }
+  .jogo h3 { margin: 8px 0 4px; font-size: 16px; }
+  .jogo p { margin: 0; color: #aaa; font-size: 13px; }
+  button, .btn { display: inline-block; background: #22c55e; color: #062b14; border: 0; padding: 12px 18px; border-radius: 10px; font-size: 16px; font-weight: 700; cursor: pointer; text-decoration: none; }
+  button.cinza { background: #333; color: #f2f2f2; }
+  input, select, textarea { width: 100%; padding: 12px; margin: 6px 0 12px; border-radius: 10px; border: 1px solid #444; background: #111; color: #fff; font-size: 16px; }
+  label { font-size: 14px; color: #bbb; }
+  small { color: #999; }
+  #msg { color: #fbbf24; }
+  iframe.jogo-frame { width: 100%; height: 70vh; border: 1px solid #333; border-radius: 12px; background: #000; }
+  .voltar { color: #22c55e; }
+</style>
+</head>
+<body>
+<header>
+  <h1>WX STORE</h1>
+  <span id="quem">…</span>
+</header>
+<main>
+  <div id="msg"></div>
+  <section id="detalhe" hidden>
+    <p><a class="voltar" href="/">← Voltar para a loja</a></p>
+    <div class="card" id="detalhe-conteudo"></div>
+    <div id="area-jogar"></div>
+    <p><small>O play só conta para a comissão depois de 30 segundos de jogo de verdade.</small></p>
+  </section>
+  <section id="vitrine">
+    <h2>Para você</h2>
+    <div id="lista" class="grid"><p>Carregando jogos…</p></div>
+    <div class="card">
+      <h2>Meu estúdio</h2>
+      <div id="estudio-area"><p>Carregando…</p></div>
+    </div>
+    <div class="card">
+      <h2>Doação via Pix</h2>
+      <p id="doacoes">Carregando…</p>
+      <p><small>A doação é registrada aqui e entra na conta quando a dona confirmar que o Pix chegou. A chave Pix da loja aparece depois que o site estiver no ar.</small></p>
+    </div>
+    <p><small>WX STORE — WX Games · contato: wxgames.oficial@gmail.com · O botão "Continuar com o Google" ainda não está ligado: a entrada é por e-mail + senha.</small></p>
+  </section>
+</main>
+<script>
+function aparelho() {
+  let id = localStorage.getItem("wxstore_aparelho");
+  if (!id) { id = "ap-" + Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("wxstore_aparelho", id); }
+  return id;
+}
+const params = new URLSearchParams(location.search);
+const jogoId = params.get("jogo") || params.get("id");
+const msg = (t) => { document.getElementById("msg").textContent = t || ""; };
+async function api(caminho, opcoes) {
+  const r = await fetch(caminho, { headers: { "Content-Type": "application/json" }, ...(opcoes || {}) });
+  const dados = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(dados.erro || "Deu um erro. Tente de novo.");
+  return dados;
+}
+async function carregarLoja() {
+  try {
+    const dados = await api("/api/jogos");
+    const lista = document.getElementById("lista");
+    if (!dados.jogos.length) { lista.innerHTML = "<p>Ainda não tem jogo no ar.</p>"; return; }
+    lista.innerHTML = dados.jogos.map((j) => `
+      <div class="jogo" onclick="location.href='/jogo?jogo=${j.id}'">
+        ${j.icone_url ? `<img src="${j.icone_url}" alt="">` : ""}
+        <h3>${j.nome}</h3>
+        <p>${j.estudio} · ♥ ${j.curtidas} · ▶ ${j.plays} plays</p>
+      </div>`).join("");
+  } catch (e) { document.getElementById("lista").innerHTML = "<p>Não deu para carregar os jogos. O banco pode não estar ligado ainda.</p>"; }
+  try {
+    const d = await api("/api/doacoes");
+    document.getElementById("doacoes").textContent = `Doações confirmadas: R$ ${(d.total_centavos / 100).toFixed(2).replace(".", ",")} (${d.quantidade} doações).`;
+  } catch (e) { document.getElementById("doacoes").textContent = ""; }
+}
+async function carregarDetalhe() {
+  document.getElementById("vitrine").hidden = true;
+  document.getElementById("detalhe").hidden = false;
+  try {
+    const { jogo } = await api("/api/jogos/" + jogoId);
+    document.getElementById("detalhe-conteudo").innerHTML = `
+      ${jogo.banner_url ? `<img src="${jogo.banner_url}" alt="" style="width:100%;border-radius:8px">` : ""}
+      <h2>${jogo.nome}</h2>
+      <p>${jogo.descricao || ""}</p>
+      <p><small>${jogo.estudio} · ${jogo.categoria} · ♥ ${jogo.curtidas} · ▶ ${jogo.plays} plays</small></p>
+      <button onclick="curtir(${jogo.id})">♥ Curtir</button>
+      <button onclick="jogar(${jogo.id})">▶ Jogar</button>`;
+  } catch (e) { document.getElementById("detalhe-conteudo").innerHTML = "<p>Jogo não encontrado ou fora do ar.</p>"; }
+}
+async function curtir(id) {
+  try { const r = await api("/api/jogos/" + id + "/curtir", { method: "POST", body: JSON.stringify({ aparelho: aparelho() }) });
+    msg(r.curtido ? "Você curtiu o jogo! ♥" : "Curtida retirada."); carregarDetalhe();
+  } catch (e) { msg(e.message); }
+}
+let timerPlay = null;
+function jogar(id) {
+  const area = document.getElementById("area-jogar");
+  area.innerHTML = `<iframe class="jogo-frame" src="/api/jogos/${id}/jogar" title="Jogo"></iframe><p id="play-msg">Jogando… o play conta aos 30 segundos.</p>`;
+  clearTimeout(timerPlay);
+  timerPlay = setTimeout(async () => {
+    try { const r = await api("/api/jogos/" + id + "/play", { method: "POST", body: JSON.stringify({ aparelho: aparelho(), segundos: 30 }) });
+      document.getElementById("play-msg").textContent = r.contou ? "Play contado! Valeu por jogar. ▶" : ("Play não contou: " + (r.motivo || ""));
+    } catch (e) { document.getElementById("play-msg").textContent = "Não deu para registrar o play."; }
+  }, 30000);
+}
+async function carregarEstudio() {
+  const area = document.getElementById("estudio-area");
+  try {
+    const { estudio } = await api("/api/estudios/eu");
+    document.getElementById("quem").textContent = "Olá, " + estudio.nome;
+    const comissao = await api("/api/estudios/eu/comissao").catch(() => null);
+    const meus = await api("/api/estudios/eu/jogos").catch(() => ({ jogos: [] }));
+    const resumo = comissao ? comissao.resumo.map((r) => `${r.status}: R$ ${(Number(r.centavos) / 100).toFixed(2).replace(".", ",")} (${r.quantidade} plays)`).join(" · ") : "";
+    area.innerHTML = `
+      <p><strong>${estudio.nome}</strong> (${estudio.email})</p>
+      <p><small>Comissão — ${resumo || "ainda sem plays válidos"}</small></p>
+      <p><small>Seus jogos: ${meus.jogos.map((j) => j.nome + " (" + j.status + ")").join(", ") || "nenhum ainda"}</small></p>
+      <h3>Publicar jogo</h3>
+      <form id="form-jogo" enctype="multipart/form-data">
+        <label>Nome do jogo<input name="nome" required></label>
+        <label>Descrição<textarea name="descricao" rows="3"></textarea></label>
+        <label>Categoria<input name="categoria" value="Outros"></label>
+        <label>Arquivo do jogo (.html ou .zip, até 45 MB)<input type="file" name="arquivo" accept=".html,.zip" required></label>
+        <button type="submit">Publicar jogo</button>
+      </form>
+      <p><button class="cinza" onclick="sair()">Sair do estúdio</button></p>`;
+    document.getElementById("form-jogo").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const r = await fetch("/api/jogos", { method: "POST", body: new FormData(ev.target) });
+      const d = await r.json().catch(() => ({}));
+      msg(r.ok ? "Jogo publicado! Versão " + d.versao + "." : (d.erro || "Não deu para publicar."));
+      if (r.ok) carregarEstudio();
+    });
+  } catch (e) {
+    document.getElementById("quem").textContent = "Visitante";
+    area.innerHTML = `
+      <p>Entre com e-mail + senha para publicar jogos.</p>
+      <form id="form-entrar">
+        <label>E-mail<input type="email" name="email" required></label>
+        <label>Senha<input type="password" name="senha" required></label>
+        <button type="submit">Entrar no estúdio</button>
+      </form>
+      <p><small>Não tem estúdio? <a href="#" onclick="mostrarCriar();return false;">Criar meu estúdio</a></small></p>
+      <div id="criar" hidden>
+        <form id="form-criar">
+          <label>Nome do estúdio<input name="nome" required></label>
+          <label>E-mail<input type="email" name="email" required></label>
+          <label>Telefone / WhatsApp<input name="telefone"></label>
+          <label>Senha (6 letras ou mais)<input type="password" name="senha" required></label>
+          <button type="submit">Criar estúdio</button>
+        </form>
+      </div>
+      <p><small>Entrar com o Google ainda não está ligado — use e-mail + senha.</small></p>`;
+    document.getElementById("form-entrar").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      try { await api("/api/estudios/entrar", { method: "POST", body: JSON.stringify({ email: f.get("email"), senha: f.get("senha") }) });
+        msg("Você entrou!"); carregarEstudio();
+      } catch (err) { msg(err.message); }
+    });
+    document.getElementById("form-criar").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      try { await api("/api/estudios", { method: "POST", body: JSON.stringify({ nome: f.get("nome"), email: f.get("email"), telefone: f.get("telefone"), senha: f.get("senha") }) });
+        msg("Estúdio criado! Você já entrou."); carregarEstudio();
+      } catch (err) { msg(err.message); }
+    });
+  }
+}
+function mostrarCriar() { document.getElementById("criar").hidden = false; }
+async function sair() { await api("/api/estudios/sair", { method: "POST", body: "{}" }); location.reload(); }
+if (jogoId) carregarDetalhe(); else carregarLoja();
+carregarEstudio();
+</script>
+</body>
+</html>
