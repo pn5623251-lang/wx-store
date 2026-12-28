@@ -1,0 +1,18 @@
+{
+  "name": "wx-store-servidor",
+  "version": "1.0.0",
+  "description": "WX STORE — loja de jogos de navegador (antes GameForge). Servidor Node.js + Postgres (Neon), plano grátis.",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^4.21.2",
+    "multer": "^2.5.0",
+    "pg": "^8.13.1"
+  }
+}
