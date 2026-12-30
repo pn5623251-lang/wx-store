@@ -717,7 +717,6 @@ app.patch("/api/painel/jogos/:id", exigirLogin, exigirDona, async (req, res) => 
     await db.query("UPDATE jogos SET status = $1, atualizado_em = now() WHERE id = $2", [status, req.params.id]);
     res.json({ ok: true });
   } catch (erro) { res.status(500).json({ erro: "Não deu para mudar o jogo." }); }
-}
 });
 
 app.delete("/api/painel/jogos/:id", exigirLogin, exigirDona, async (req, res) => {
