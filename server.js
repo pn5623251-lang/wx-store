@@ -733,3 +733,268 @@ app.delete("/api/painel/jogos/:id", exigirLogin, exigirDona, async (req, res) =>
 app.listen(PORT, () => {
   console.log(`WX STORE no ar na porta ${PORT}. Banco configurado: ${Boolean(DATABASE_URL)}`);
 });
+  const nome = String(req.body.nome || "").trim().slice(0, 100);
+  const email = String(req.body.email || "").trim().toLowerCase().slice(0, 200);
+  const senha = String(req.body.senha || "");
+  const telefone = String(req.body.telefone || "").trim().slice(0, 30);
+  const sobre = String(req.body.sobre || "").trim().slice(0, 500) || null;
+  const tipoJogo = ["Ação", "Aventura", "Puzzle", "Corrida", "Cartas", "Outros"].includes(String(req.body.tipo_jogo || "")) ? String(req.body.tipo_jogo) : null;
+  const siteRedeSocial = String(req.body.site_rede_social || "").trim().slice(0, 200) || null;
+  const equipeTamanho = ["Só eu", "2 a 3 pessoas", "4 a 10 pessoas", "Mais de 10 pessoas"].includes(String(req.body.equipe_tamanho || "")) ? String(req.body.equipe_tamanho) : null;
+  const idadeNum = parseInt(String(req.body.idade || ""), 10);
+  const idade = Number.isInteger(idadeNum) && idadeNum >= 1 && idadeNum <= 120 ? idadeNum : null;
+  const experiencia = String(req.body.experiencia || "").trim().slice(0, 500) || null;
+  const marcaRegistrada = ["Sim", "Não", "Em processo"].includes(String(req.body.marca_registrada || "")) ? String(req.body.marca_registrada) : null;
+  if (!nome || !email.includes("@") || senha.length < 6) {
+    return res.status(400).json({ erro: "Preencha nome, um e-mail válido e uma senha com 6 letras ou mais." });
+  }
+  if (!equipeTamanho) {
+    return res.status(400).json({ erro: "Diga quantas pessoas tem na equipe do estúdio." });
+  }
+  if (!idade) {
+    return res.status(400).json({ erro: "Diga a sua idade." });
+  }
+  if (idade < 18) {
+    return res.status(400).json({ erro: "Menor de 18 anos precisa de um responsável maior de 18 anos para criar o estúdio." });
+  }
+  if (!marcaRegistrada) {
+    return res.status(400).json({ erro: "Diga se o estúdio tem marca registrada." });
+  }
+  // Sem aceitar os Termos de Uso, não dá para criar o estúdio.
+  if (!(req.body.aceito_termos === true || req.body.aceito_termos === "true" || req.body.aceito_termos === "on")) {
+    return res.status(400).json({ erro: "Para criar o estúdio, marque que você leu e aceitou os Termos de Uso e a Política de Privacidade." });
+  }
+  try {
+    const senhaHash = await bcrypt.hash(senha, 10);
+    const r = await db.query(
+      "INSERT INTO estudios (nome, email, senha_hash, telefone, sobre, tipo_jogo, site_rede_social, equipe_tamanho, idade, experiencia, marca_registrada, aceito_termos) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, TRUE) RETURNING id, nome, email",
+      [nome, email, senhaHash, telefone || null, sobre, tipoJogo, siteRedeSocial, equipeTamanho, idade, experiencia, marcaRegistrada]);
+    res.setHeader("Set-Cookie", cookieLogin(r.rows[0].id, aceitouCookiesNoPedido(req)));
+    res.status(201).json({ estudio: r.rows[0] });
+  } catch (erro) {
+    if (erro.code === "23505") return res.status(409).json({ erro: "Esse e-mail já tem um estúdio. Entre com a senha." });
+    res.status(500).json({ erro: "Não deu para criar o estúdio." });
+  }
+});
+
+app.post("/api/estudios/entrar", async (req, res) => {
+  const db = bancoOuErro(res); if (!db) return;
+  // Entrada é com o NOME DO ESTÚDIO ou o E-MAIL + senha, num campo só.
+  // Se o valor tem @, é e-mail; se não tem, é nome. O e-mail continua
+  // valendo como alternativa (para quem já tem estúdio e lembra do e-mail).
+  let nome = String(req.body.nome || "").trim();
+  let email = String(req.body.email || "").trim().toLowerCase();
+  if (nome.includes("@") && !email) { email = nome.toLowerCase(); nome = ""; }
+  const senha = String(req.body.senha || "");
+  try {
+    let r;
+    if (nome) {
+      r = await db.query("SELECT * FROM estudios WHERE lower(nome) = lower($1)", [nome]);
+      if (r.rows.length > 1) {
+        return res.status(400).json({ erro: "Tem mais de um estúdio com esse nome. Entre com o e-mail do estúdio." });
+      }
+    } else if (email) {
+      r = await db.query("SELECT * FROM estudios WHERE email = $1", [email]);
+    } else {
+      return res.status(400).json({ erro: "Digite o nome do estúdio ou o e-mail e a senha." });
+    }
+    const estudio = r.rows[0];
+    if (!estudio || !(await bcrypt.compare(senha, estudio.senha_hash))) {
+      return res.status(401).json({ erro: "Nome do estúdio, e-mail ou senha errados." });
+    }
+    // Sem aceitar os Termos de Uso, não dá para entrar no estúdio.
+    if (!(req.body.aceito_termos === true || req.body.aceito_termos === "true" || req.body.aceito_termos === "on")) {
+      return res.status(400).json({ erro: "Para entrar no estúdio, marque que você leu e aceitou os Termos de Uso e a Política de Privacidade." });
+    }
+    await db.query("UPDATE estudios SET ultimo_acesso = now(), aceito_termos = TRUE WHERE id = $1", [estudio.id]);
+    res.setHeader("Set-Cookie", cookieLogin(estudio.id, aceitouCookiesNoPedido(req)));
+    res.json({ estudio: { id: estudio.id, nome: estudio.nome, email: estudio.email } });
+  } catch (erro) { res.status(500).json({ erro: "Não deu para entrar agora." }); }
+});
+
+app.post("/api/estudios/sair", (req, res) => {
+  res.setHeader("Set-Cookie", cookieSessao("", 0));
+  res.json({ ok: true });
+});
+
+app.get("/api/estudios/eu", exigirLogin, (req, res) => res.json({ estudio: req.estudio }));
+
+// Completar ou corrigir o cadastro do estúdio (Ajustes). Serve para
+// quem criou o estúdio antes das perguntas novas existirem.
+app.patch("/api/estudios/eu", exigirLogin, async (req, res) => {
+  const db = bancoOuErro(res); if (!db) return;
+  const telefone = String(req.body.telefone || "").trim().slice(0, 30) || null;
+  const sobre = String(req.body.sobre || "").trim().slice(0, 500) || null;
+  const tipoJogo = ["Ação", "Aventura", "Puzzle", "Corrida", "Cartas", "Outros"].includes(String(req.body.tipo_jogo || "")) ? String(req.body.tipo_jogo) : null;
+  const siteRedeSocial = String(req.body.site_rede_social || "").trim().slice(0, 200) || null;
+  const equipeTamanho = ["Só eu", "2 a 3 pessoas", "4 a 10 pessoas", "Mais de 10 pessoas"].includes(String(req.body.equipe_tamanho || "")) ? String(req.body.equipe_tamanho) : null;
+  const idadeNum = parseInt(String(req.body.idade || ""), 10);
+  const idade = Number.isInteger(idadeNum) && idadeNum >= 1 && idadeNum <= 120 ? idadeNum : null;
+  if (req.body.idade !== undefined && req.body.idade !== "" && req.body.idade !== null && idade === null) {
+    return res.status(400).json({ erro: "Diga uma idade válida." });
+  }
+  if (idade !== null && idade < 18) {
+    return res.status(400).json({ erro: "Menor de 18 anos precisa de um responsável maior de 18 anos." });
+  }
+  const experiencia = String(req.body.experiencia || "").trim().slice(0, 500) || null;
+  const marcaRegistrada = ["Sim", "Não", "Em processo"].includes(String(req.body.marca_registrada || "")) ? String(req.body.marca_registrada) : null;
+  try {
+    const r = await db.query(
+      `UPDATE estudios SET telefone = COALESCE($1, telefone), sobre = COALESCE($2, sobre),
+        tipo_jogo = COALESCE($3, tipo_jogo), site_rede_social = COALESCE($4, site_rede_social),
+        equipe_tamanho = COALESCE($5, equipe_tamanho), idade = COALESCE($6, idade),
+        experiencia = COALESCE($7, experiencia), marca_registrada = COALESCE($8, marca_registrada)
+       WHERE id = $9 RETURNING id, nome, email, telefone, sobre, tipo_jogo, site_rede_social, equipe_tamanho, idade, experiencia, marca_registrada, aceito_termos, criado_em`,
+      [telefone, sobre, tipoJogo, siteRedeSocial, equipeTamanho, idade, experiencia, marcaRegistrada, req.estudio.id]);
+    res.json({ estudio: r.rows[0] });
+  } catch (erro) { res.status(500).json({ erro: "Não deu para salvar o cadastro." }); }
+});
+
+// Meus jogos (do estúdio logado), com plays e comissão resumida.
+app.get("/api/estudios/eu/jogos", exigirLogin, async (req, res) => {
+  const db = bancoOuErro(res); if (!db) return;
+      // Ele some da vitrine até a dona aprovar a versão nova.
+      const dono = await db.query("SELECT estudio_id FROM jogos WHERE id = $1", [id]);
+      if (!dono.rows[0]) { await db.query("ROLLBACK"); return res.status(404).json({ erro: "Jogo não encontrado." }); }
+      if (dono.rows[0].estudio_id !== req.estudio.id && req.estudio.email.toLowerCase() !== DONA_EMAIL) {
+        await db.query("ROLLBACK"); return res.status(403).json({ erro: "Esse jogo não é do seu estúdio." });
+      }
+      await db.query("UPDATE jogos SET nome = $1, descricao = CASE WHEN $2 = '' THEN descricao ELSE $2 END, categoria = $3, como_jogar = CASE WHEN $4 = '' THEN como_jogar ELSE $4 END, idade_recomendada = $5, controle = $6, jogadores = $7, tem_som = $8, funciona_offline = $9, versao_jogo = $10, icone_url = CASE WHEN $11 = '' THEN icone_url ELSE $11 END, banner_url = CASE WHEN $12 = '' THEN banner_url ELSE $12 END, revisao_status = 'em_revisao', revisao_motivo = NULL, revisado_em = NULL, revisado_por = NULL, atualizado_em = now() WHERE id = $13",
+        [nome, descricao, categoria, comoJogar, idade, controle, jogadores, temSom, funcionaOffline, versaoJogo, iconeUrl || "", bannerUrl || "", id]);
+    } else {
+      // REVISÃO: jogo novo nasce "em_revisao". Ele NÃO aparece na
+      // vitrine até a dona aprovar, mesmo com status 'no_ar'.
+      const novo = await db.query(
+        "INSERT INTO jogos (estudio_id, nome, descricao, categoria, como_jogar, idade_recomendada, controle, jogadores, tem_som, funciona_offline, versao_jogo, icone_url, banner_url, revisao_status) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'em_revisao') RETURNING id",
+        [req.estudio.id, nome, descricao, categoria, comoJogar, idade, controle, jogadores, temSom, funcionaOffline, versaoJogo, iconeUrl, bannerUrl]);
+      id = novo.rows[0].id;
+    }
+    const v = await db.query("SELECT COALESCE(MAX(numero), 0) + 1 AS proximo FROM versoes_jogo WHERE jogo_id = $1", [id]);
+    await db.query(
+      `INSERT INTO versoes_jogo (jogo_id, numero, tipo_arquivo, nome_arquivo, tamanho_bytes, conteudo_html, arquivo_zip)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [id, v.rows[0].proximo, tipo, arquivoJogo.originalname, arquivoJogo.size,
+       tipo === "html" ? arquivoJogo.buffer.toString("utf-8") : null,
+       tipo === "zip" ? arquivoJogo.buffer : null]);
+    await db.query("COMMIT");
+    res.status(201).json({ ok: true, jogo_id: id, versao: v.rows[0].proximo, revisao_status: "em_revisao", aviso: "Seu jogo foi enviado para revisão. Ele aparece na loja depois que a dona aprovar." });
+  } catch (erro) {
+    await db.query("ROLLBACK").catch(() => {});
+    if (erro.message && erro.message.includes("45")) return res.status(413).json({ erro: "O arquivo passa de 45 MB." });
+    res.status(500).json({ erro: "Não deu para publicar o jogo." });
+  }
+});
+
+// Erro do upload (arquivo grande demais ou tipo errado).
+app.use((erro, req, res, next) => {
+  if (erro && erro.code === "LIMIT_FILE_SIZE") return res.status(413).json({ erro: "O arquivo passa de 45 MB." });
+  if (erro && (/Só vale arquivo/.test(erro.message) || /precisam ser imagem/.test(erro.message))) return res.status(400).json({ erro: erro.message });
+  next(erro);
+});
+
+// ------------------------------------------------------------
+// API — PAINEL DA DONA (só wxgames.oficial@gmail.com)
+// ------------------------------------------------------------
+app.get("/api/painel/estudios", exigirLogin, exigirDona, async (req, res) => {
+  const db = bancoOuErro(res); if (!db) return;
+  try {
+    const r = await db.query(
+      `SELECT e.id, e.nome, e.email, e.telefone, e.sobre, e.tipo_jogo, e.site_rede_social, e.equipe_tamanho, e.idade, e.experiencia, e.marca_registrada, e.criado_em,
+              (SELECT COUNT(*) FROM jogos j WHERE j.estudio_id = e.id) AS jogos
+       FROM estudios e ORDER BY e.criado_em DESC`);
+    res.json({ estudios: r.rows });
+  } catch (erro) { res.status(500).json({ erro: "Não deu para listar os estúdios." }); }
+});
+
+app.get("/api/painel/saques", exigirLogin, exigirDona, async (req, res) => {
+  const db = bancoOuErro(res); if (!db) return;
+  try {
+    const r = await db.query(
+      `SELECT s.*, e.nome AS estudio, e.email FROM saques s
+       JOIN estudios e ON e.id = s.estudio_id ORDER BY s.criado_em DESC`);
+    res.json({ saques: r.rows });
+  } catch (erro) { res.status(500).json({ erro: "Não deu para listar os saques." }); }
+});
+
+// Dona muda o status de um saque (aprovado / pago / recusado).
+app.patch("/api/painel/saques/:id", exigirLogin, exigirDona, async (req, res) => {
+  const db = bancoOuErro(res); if (!db) return;
+  const status = String(req.body.status || "");
+  if (!["aprovado", "pago", "recusado"].includes(status)) return res.status(400).json({ erro: "Status inválido." });
+  try {
+    await db.query("UPDATE saques SET status = $1, motivo_recusa = $2, resolvido_em = now() WHERE id = $3",
+      [status, req.body.motivo_recusa || null, req.params.id]);
+    res.json({ ok: true });
+  } catch (erro) { res.status(500).json({ erro: "Não deu para atualizar o saque." }); }
+});
+
+// ------------------------------------------------------------
+// REVISÃO DE JOGOS — só a dona aprova ou recusa.
+// ------------------------------------------------------------
+// Lista para a dona: primeiro os jogos esperando revisão, depois
+// os já decididos (aprovados e recusados), do mais novo ao mais velho.
+app.get("/api/painel/revisao", exigirLogin, exigirDona, async (req, res) => {
+  const db = bancoOuErro(res); if (!db) return;
+  try {
+    const r = await db.query(
+      `SELECT j.id, j.nome, j.descricao, j.categoria, j.como_jogar, j.idade_recomendada, j.controle,
+              j.status, j.revisao_status, j.revisao_motivo, j.revisado_em, j.criado_em,
+              e.nome AS estudio, e.email AS estudio_email,
+              (SELECT numero FROM versoes_jogo v WHERE v.jogo_id = j.id ORDER BY numero DESC LIMIT 1) AS versao_atual
+       FROM jogos j JOIN estudios e ON e.id = j.estudio_id
+       ORDER BY CASE j.revisao_status WHEN 'em_revisao' THEN 0 WHEN 'recusado' THEN 1 ELSE 2 END,
+                j.criado_em DESC`);
+    res.json({ jogos: r.rows });
+  } catch (erro) { res.status(500).json({ erro: "Não deu para listar os jogos em revisão." }); }
+});
+
+// Dona aprova ou recusa um jogo. Recusar exige motivo: o estúdio vê
+// o motivo na tela dele. Aprovar coloca o jogo no ar na hora.
+app.patch("/api/painel/jogos/:id/revisao", exigirLogin, exigirDona, async (req, res) => {
+  const db = bancoOuErro(res); if (!db) return;
+  const decisao = String(req.body.decisao || "");
+  if (!["aprovado", "recusado"].includes(decisao)) return res.status(400).json({ erro: "Decisão inválida: escolha aprovar ou recusar." });
+  const motivo = String(req.body.motivo || "").trim().slice(0, 500) || null;
+  if (decisao === "recusado" && !motivo) {
+    return res.status(400).json({ erro: "Para recusar, escreva o motivo. O estúdio vai ver o motivo." });
+  }
+  try {
+    const r = await db.query(
+      `UPDATE jogos SET revisao_status = $1, revisao_motivo = $2, revisado_em = now(), revisado_por = $3,
+              status = CASE WHEN $1 = 'aprovado' THEN 'no_ar' WHEN $1 = 'recusado' THEN 'oculto' ELSE status END,
+              atualizado_em = now() WHERE id = $4 RETURNING id, nome, revisao_status`,
+      [decisao, motivo, req.estudio.email, req.params.id]);
+    if (!r.rows[0]) return res.status(404).json({ erro: "Jogo não encontrado." });
+    res.json({ ok: true, jogo: r.rows[0] });
+  } catch (erro) { res.status(500).json({ erro: "Não deu para decidir a revisão." }); }
+});
+
+// Dona esconde, tira do ar ou apaga qualquer jogo.
+// ATENÇÃO: colocar um jogo "no_ar" aqui NÃO burla a revisão:
+// a vitrine só mostra jogos com revisao_status = 'aprovado'.
+// Para um jogo em revisão ou recusado aparecer, a dona tem que
+// aprovar na revisão (rota acima).
+app.patch("/api/painel/jogos/:id", exigirLogin, exigirDona, async (req, res) => {
+  const db = bancoOuErro(res); if (!db) return;
+  const status = String(req.body.status || "");
+  if (!["no_ar", "fora_do_ar", "oculto"].includes(status)) return res.status(400).json({ erro: "Status inválido." });
+  try {
+    await db.query("UPDATE jogos SET status = $1, atualizado_em = now() WHERE id = $2", [status, req.params.id]);
+    res.json({ ok: true });
+  } catch (erro) { res.status(500).json({ erro: "Não deu para mudar o jogo." }); }
+});
+
+app.delete("/api/painel/jogos/:id", exigirLogin, exigirDona, async (req, res) => {
+  const db = bancoOuErro(res); if (!db) return;
+  try {
+    await db.query("DELETE FROM jogos WHERE id = $1", [req.params.id]);
+    res.json({ ok: true });
+  } catch (erro) { res.status(500).json({ erro: "Não deu para apagar o jogo." }); }
+});
+
+// ------------------------------------------------------------
+// Liga o servidor.
+// ------------------------------------------------------------
+app.listen(PORT, () => {
+  console.log(`WX STORE no ar na porta ${PORT}. Banco configurado: ${Boolean(DATABASE_URL)}`);
+});
