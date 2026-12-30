@@ -45,8 +45,8 @@ const { Pool } = require("pg");
 const app = express();
 const PORT = process.env.PORT || 3000;
 const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\/$/, "");
-const DATABASE_URL=<redacted>
-const SESSION_SECRET=<redacted>
+const DATABASE_URL = process.env.DATABASE_URL || "";
+const SESSION_SECRET = process.env.SESSION_SECRET || "troque-esta-frase-no-render";
 const DONA_EMAIL = (process.env.DONA_EMAIL || "wxgames.oficial@gmail.com").toLowerCase();
 const SAQUE_MINIMO_CENTAVOS = parseInt(process.env.SAQUE_MINIMO_CENTAVOS || "2000", 10); // R$ 20,00
 const VALOR_PLAY_CENTAVOS = 0.5; // R$ 0,005 por play válido = R$ 5,00 a cada 1.000 plays
