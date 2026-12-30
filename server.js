@@ -6,7 +6,7 @@
 //  3. API da loja: listar jogos, ver um jogo, curtir, registrar play
 //     (só vale depois de 30 segundos de jogo de verdade).
 //  4. Estúdio: criar conta pelo formulário e entrar com o nome do
-//     estúdio + senha, publicar jogo (HTML ou .zip de até 45 MB),
+//     estúdio ou o e-mail + senha, publicar jogo (HTML ou .zip de até 45 MB),
 //     ver sua comissão e pedir saque via Pix. O nome do estúdio e
 //     a senha ficam guardados no servidor (a senha só como código
 //     secreto, nunca escrita). No telefone, o login só fica guardado
@@ -26,7 +26,7 @@
 // mensagem. Senha de estúdio: só o hash (bcrypt), nunca a senha escrita.
 //
 // Não existe login com o Google: estúdio só se cria preenchendo
-// o formulário, e a entrada é com o nome do estúdio + senha.
+// o formulário, e a entrada é com o nome do estúdio ou o e-mail + senha.
 // Não inventamos Client ID nem segredo do Google.
 //
 // Banco: Postgres no Neon (plano grátis). NÃO usar o Postgres grátis do
@@ -45,7 +45,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\/$/, "");
 const DATABASE_URL = process.env.DATABASE_URL || "";
-const SESSION_SECRET = process.env.SESSION_SECRET || "troque-esta-chave-secreta-no-render";
+const SESSION_SECRET = process.env.SESSION_SECRET || "mude-este-segredo";
 const DONA_EMAIL = (process.env.DONA_EMAIL || "wxgames.oficial@gmail.com").toLowerCase();
 const SAQUE_MINIMO_CENTAVOS = parseInt(process.env.SAQUE_MINIMO_CENTAVOS || "2000", 10); // R$ 20,00
 const VALOR_PLAY_CENTAVOS = 0.5; // R$ 0,005 por play válido = R$ 5,00 a cada 1.000 plays
@@ -238,7 +238,6 @@ app.get("/api/jogos", async (req, res) => {
     res.json({ jogos: r.rows });
   } catch (erro) { res.status(500).json({ erro: "Não deu para listar os jogos." }); }
 });
-
 // Ver um jogo (?jogo=id na página, ou /api/jogos/3 aqui).
 app.get("/api/jogos/:id", async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
@@ -395,11 +394,12 @@ app.post("/api/estudios", async (req, res) => {
 
 app.post("/api/estudios/entrar", async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
-  // Entrada é com o NOME DO ESTÚDIO + senha. O e-mail continua
-  // valendo como alternativa (para quem já tem estúdio e lembra
-  // do e-mail), mas a tela só pede nome + senha.
-  const nome = String(req.body.nome || "").trim();
-  const email = String(req.body.email || "").trim().toLowerCase();
+  // Entrada é com o NOME DO ESTÚDIO ou o E-MAIL + senha, num campo só.
+  // Se o valor tem @, é e-mail; se não tem, é nome. O e-mail continua
+  // valendo como alternativa (para quem já tem estúdio e lembra do e-mail).
+  let nome = String(req.body.nome || "").trim();
+  let email = String(req.body.email || "").trim().toLowerCase();
+  if (nome.includes("@") && !email) { email = nome.toLowerCase(); nome = ""; }
   const senha = String(req.body.senha || "");
   try {
     let r;
@@ -411,11 +411,11 @@ app.post("/api/estudios/entrar", async (req, res) => {
     } else if (email) {
       r = await db.query("SELECT * FROM estudios WHERE email = $1", [email]);
     } else {
-      return res.status(400).json({ erro: "Digite o nome do estúdio e a senha." });
+      return res.status(400).json({ erro: "Digite o nome do estúdio ou o e-mail e a senha." });
     }
     const estudio = r.rows[0];
     if (!estudio || !(await bcrypt.compare(senha, estudio.senha_hash))) {
-      return res.status(401).json({ erro: "Nome do estúdio ou senha errados." });
+      return res.status(401).json({ erro: "Nome do estúdio, e-mail ou senha errados." });
     }
     // Sem aceitar os Termos de Uso, não dá para entrar no estúdio.
     if (!(req.body.aceito_termos === true || req.body.aceito_termos === "true" || req.body.aceito_termos === "on")) {
@@ -717,6 +717,7 @@ app.patch("/api/painel/jogos/:id", exigirLogin, exigirDona, async (req, res) => 
     await db.query("UPDATE jogos SET status = $1, atualizado_em = now() WHERE id = $2", [status, req.params.id]);
     res.json({ ok: true });
   } catch (erro) { res.status(500).json({ erro: "Não deu para mudar o jogo." }); }
+}
 });
 
 app.delete("/api/painel/jogos/:id", exigirLogin, exigirDona, async (req, res) => {
@@ -733,4 +734,3 @@ app.delete("/api/painel/jogos/:id", exigirLogin, exigirDona, async (req, res) =>
 app.listen(PORT, () => {
   console.log(`WX STORE no ar na porta ${PORT}. Banco configurado: ${Boolean(DATABASE_URL)}`);
 });
-
