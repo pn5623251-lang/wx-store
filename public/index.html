@@ -14,7 +14,8 @@
 :root{color-scheme:dark;--bg:#1b1d22;--card:#262a33;--card2:#2e333d;--card3:#1a1c20;--txt:#f4f4f5;--mut:#a8aeb9;--line:rgba(255,255,255,.09);--green:#22c55e;--greenD:#16a34a}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
-body{font-family:Inter,"Segoe UI",Archivo,system-ui,-apple-system,sans-serif;background:linear-gradient(180deg,#23262d,var(--bg) 260px);color:var(--txt);line-height:1.5;letter-spacing:-.01em}
+body{font-family:Inter,"Segoe UI",Archivo,system-ui,-apple-system,sans-serif;background:linear-gradient(180deg,#23262d,var(--bg) 260px);color:var(--txt);line-height:1.55;letter-spacing:-.01em;-webkit-tap-highlight-color:transparent}
+button{-webkit-tap-highlight-color:transparent}
 /* Tipografia estilo launcher da Epic Games: títulos bem negritos, maiúsculos, letras mais fechadas; texto corrido limpo */
 h1,h2,h3,.marca-topo,.btn,.pilula button,.ranking h3,.comissao-box .rotulo{font-family:Inter,"Segoe UI",Archivo,system-ui,-apple-system,sans-serif}
 h2,.banner h2,.folha h2{font-weight:900;letter-spacing:-.03em;line-height:1.05;text-transform:uppercase}
@@ -35,15 +36,15 @@ var(--bg)}
 main,footer{position:relative;z-index:1}
 a{color:#fff;text-decoration:none}
 button{font-family:inherit;cursor:pointer;border:0;background:none;color:var(--txt)}
-input,select,textarea{width:100%;padding:12px;margin:5px 0 10px;border-radius:10px;border:1px solid #3a3d44;background:#101112;color:#fff;font-size:16px}
+input,select,textarea{width:100%;padding:12px;margin:5px 0 10px;border-radius:12px;border:1px solid #3a3d44;background:#101112;color:#fff;font-size:16px}
 label{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#c8ccd2;display:block}
 small{color:var(--mut);letter-spacing:.01em}
-main{max-width:680px;margin:0 auto;padding:10px 10px 24px}
+main{max-width:680px;margin:0 auto;padding:12px 14px 24px}
 svg.ic{width:20px;height:20px;flex:none;vertical-align:-4px}
 svg.ic path,svg.ic circle,svg.ic rect{stroke:currentColor}
 h2{margin:0;font-size:22px}
 /* marca WX STORE no topo do site: grande, mas sem exagero — estilo launcher: bem negrito, maiúsculo, letras espaçadas */
-.marca-topo{text-align:center;margin:6px 0 10px;font-size:32px;font-weight:900;letter-spacing:3px;line-height:1;text-transform:uppercase}
+.marca-topo{text-align:center;margin:4px 0 8px;font-size:28px;font-weight:900;letter-spacing:3px;line-height:1;text-transform:uppercase}
 .marca-topo span{color:inherit}
 .marca-topo{background:linear-gradient(90deg,#fff 15%,#4ade80 35%,#fff 55%,#a3e635 75%,#fff 95%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:brilho-titulo 7s linear infinite}
 @keyframes brilho-titulo{to{background-position:200% 0}}
@@ -57,25 +58,21 @@ h2{margin:0;font-size:22px}
 #busca-area.aberto{display:block}
 #busca-area input{margin:0;border-radius:999px;padding:14px 18px;font-size:16px;background:var(--card);border:1px solid var(--line)}
 #busca-area input:focus{outline:none;border:2px solid #22c55e}
-/* menu: carta embaixo da navegação, cada coisa no seu lugar */
-#menu-card{display:none;margin-top:10px}
-#menu-card.aberto{display:block}
-#menu-card .linha{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;padding:10px 4px;border-bottom:1px solid var(--line);color:var(--txt)}
-#menu-card .linha:last-child{border-bottom:0}
-#menu-card .linha svg.ic{width:24px;height:24px;margin-top:2px;color:#fff;flex:none}
-#menu-card .linha:hover{background:var(--card2);border-radius:10px}
-#menu-card .menu-topo{display:flex;align-items:center;gap:10px;padding:2px 4px 10px;border-bottom:1px solid var(--line);margin-bottom:6px}
-#menu-card .menu-topo img{width:44px;height:44px;border-radius:10px;flex:none}
-#menu-card .menu-topo b{display:block;font-size:16px;font-weight:900;letter-spacing:3px;color:#fff}
-#menu-card .menu-topo small{display:block;color:var(--mut);font-size:12px}
-#menu-card .linha b{display:block;font-size:15px;font-weight:900;letter-spacing:.04em;text-transform:uppercase}
-#menu-card .linha span{color:var(--mut);font-size:13px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin-top:12px;box-shadow:0 4px 18px rgba(0,0,0,.18)}
+/* menu: página própria (view-menu), como as outras views — cada linha leva a uma página */
+#view-menu .linha{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;padding:12px 14px;margin-bottom:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;color:var(--txt);box-shadow:0 1px 4px rgba(0,0,0,.2)}
+#view-menu .linha:active{background:var(--card2)}
+#view-menu .menu-topo{display:flex;align-items:center;gap:10px;padding:2px 6px 12px;border-bottom:1px solid var(--line);margin-bottom:6px}
+#view-menu .menu-topo img{width:44px;height:44px;border-radius:12px;flex:none}
+#view-menu .menu-topo b{display:block;font-size:16px;font-weight:900;letter-spacing:3px;color:#fff}
+#view-menu .menu-topo small{display:block;color:var(--mut);font-size:12px}
+#view-menu .linha b{display:block;font-size:15px;font-weight:800;letter-spacing:.02em;text-transform:uppercase}
+#view-menu .linha span{color:var(--mut);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px;box-shadow:0 2px 10px rgba(0,0,0,.2)}
 /* vitrine: banner retangular (borda reta) + ranking logo abaixo, em carta própria */
-.vitrine{background:var(--card);border:1px solid var(--line);border-radius:4px;overflow:hidden;margin-top:10px;position:relative}
+.vitrine{background:var(--card);border:1px solid var(--line);border-radius:4px;overflow:hidden;margin-top:8px;position:relative}
 .vitrine::before{content:"";display:block;height:3px;background:linear-gradient(90deg,#16a34a,#4ade80,#a3e635,#16a34a);background-size:200% 100%;animation:linha-verde 4s linear infinite}
 @keyframes linha-verde{to{background-position:200% 0}}
-.banner{position:relative;min-height:280px;display:flex;align-items:flex-end;background:var(--card2)}
+.banner{position:relative;min-height:240px;display:flex;align-items:flex-end;background:var(--card2)}
 .banner img.fundo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .banner .sombra{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.55) 55%,rgba(0,0,0,.85))}
 .banner .conteudo{position:relative;padding:16px 16px 12px;width:100%}
@@ -104,19 +101,23 @@ h2{margin:0;font-size:22px}
 .lancamento small{color:var(--mut)}
 .lancamento .tag{background:#22c55e;color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border-radius:4px;white-space:nowrap}
 /* Para você */
-h2.sec{margin:20px 0 2px;font-size:22px;font-weight:900;letter-spacing:.05em;text-transform:uppercase;display:flex;align-items:center;gap:9px}
-h2.sec svg.ic{width:26px;height:26px;color:#22c55e}
-.sub{color:var(--mut);font-size:13px;font-weight:600;letter-spacing:.03em;margin:0 0 10px}
+h2.sec{margin:16px 0 2px;font-size:20px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;display:flex;align-items:center;gap:9px}
+h2.sec svg.ic{width:24px;height:24px;color:#22c55e}
+.sub{color:var(--mut);font-size:13px;font-weight:600;letter-spacing:.03em;margin:0 0 8px}
 .aviso-banco{border:1px solid var(--line);border-radius:4px;padding:8px 10px;margin:0 0 10px;font-size:13px;line-height:1.35;color:var(--mut);background:var(--card3)}
 .aviso-banco b{color:var(--txt)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#fff;color:#111;padding:8px 12px;border-radius:8px;font-size:13px;font-weight:900;letter-spacing:.05em;text-transform:uppercase;text-decoration:none;box-shadow:0 1px 5px rgba(0,0,0,.25)}
+/* Botões padronizados no site inteiro: cores planas, cantos levemente
+   arredondados, mesmo tamanho de fonte e mesmo preenchimento em todos
+   os botões parecidos, com um "pressionado" discreto. */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#fff;color:#111;padding:10px 16px;border-radius:12px;font-size:14px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;text-decoration:none;box-shadow:0 1px 4px rgba(0,0,0,.25);transition:transform .12s ease,filter .12s ease}
+.btn:active{transform:scale(.97);filter:brightness(.9)}
 .btn.verde{background:#22c55e;color:#fff}
 .btn.rosa{background:#e11d48;color:#fff}
 .btn.azul{background:#2563eb;color:#fff}
 .btn.roxo{background:#7c3aed;color:#fff}
 .btn.borda{background:var(--card);color:#fff;border:1px solid #fff}
 .btn.escuro{background:var(--card);color:var(--txt);border:1px solid var(--line)}
-.btn.grande{width:100%;padding:11px;font-size:15px}
+.btn.grande{width:100%;padding:13px 16px;font-size:15px}
 .btn:disabled{opacity:.55}
 #ordenar-btn{width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px;color:var(--txt);display:flex;align-items:center;gap:8px;font-size:14px}
 #ordenar-btn b{font-weight:800}
@@ -133,7 +134,7 @@ h2.sec svg.ic{width:26px;height:26px;color:#22c55e}
 .jogo{cursor:pointer;min-width:0;background:none;padding:0;text-align:left;transition:transform .2s ease,filter .2s ease}
 .jogo:hover{transform:translateY(-3px)}
 .jogo:hover .capa{filter:brightness(1.12);box-shadow:0 8px 20px rgba(0,0,0,.35)}
-.jogo .capa{position:relative;width:100%;aspect-ratio:3/4;border-radius:4px;overflow:hidden;background:linear-gradient(135deg,#3a3f4a,#1f2229);display:grid;place-items:center}
+.jogo .capa{position:relative;width:100%;aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:linear-gradient(135deg,#3a3f4a,#1f2229);display:grid;place-items:center}
 .jogo .capa img{width:100%;height:100%;object-fit:cover;display:block}
 .jogo .capa .letra{font-size:52px;font-weight:800;color:rgba(255,255,255,.75)}
 .jogo .capa .etiqueta{position:absolute;left:5px;top:5px;background:#fff;color:#111;font-size:10px;font-weight:800;padding:3px 6px;border-radius:999px}
@@ -148,13 +149,15 @@ h2.sec svg.ic{width:26px;height:26px;color:#22c55e}
 .estudio-topo .selo-dev{color:#22c55e;font-size:12px;font-weight:800;letter-spacing:.4px;margin-left:6px;white-space:nowrap}
 .estudio-topo p{color:var(--mut);margin:4px 0 0;font-size:14px}
 .acoes-estudio{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}
-.acoes-estudio button{background:var(--card2);color:var(--txt);border-radius:8px;padding:9px;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px}
+.acoes-estudio button{background:var(--card2);color:var(--txt);border-radius:12px;padding:11px 8px;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px;transition:transform .12s ease,filter .12s ease}
+.acoes-estudio button:active{transform:scale(.97);filter:brightness(.9)}
 .comissao-linha{display:flex;gap:10px;margin-top:12px}
 .comissao-box{flex:1;background:var(--card3);border-radius:14px;padding:12px}
 .comissao-box .rotulo{font-weight:900;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
 .comissao-box .valor{font-size:22px;font-weight:800;margin-top:2px}
 .comissao-box .mat{color:var(--mut);font-size:13px}
-.btn-publicar{flex:1;background:#16a34a;color:#fff;border-radius:8px;padding:11px 8px;font-size:15px;font-weight:800}
+.btn-publicar{flex:1;background:#16a34a;color:#fff;border-radius:12px;padding:12px 10px;font-size:15px;font-weight:800;transition:transform .12s ease,filter .12s ease}
+.btn-publicar:active{transform:scale(.97);filter:brightness(.9)}
 .btn-publicar small{display:block;font-size:13px;font-weight:600;color:rgba(255,255,255,.85)}
 .aba{display:none}.aba.ativo{display:block}
 .meus-topo{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -198,10 +201,11 @@ footer .rodape-marca b{font-size:14px;font-weight:900;letter-spacing:3px;color:#
 .qr-legenda{text-align:center;font-weight:900;letter-spacing:3px;font-size:11px;color:#16a34a;margin-top:10px;text-transform:uppercase}
 .chave-titulo{font-weight:800;font-size:16px;margin:12px 0 5px}
 .chave-pix{background:var(--card3);border:2px solid #22c55e;border-radius:12px;padding:12px;font-family:monospace;font-size:14px;word-break:break-all;color:#fff}
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;z-index:80;width:min(92vw,540px);background:#f3f4f6;color:#111;border-radius:14px;padding:12px 14px;display:none;align-items:center;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:15px;font-weight:600}
-#toast.mostrar{display:flex}
-#toast .ok{flex:none;width:34px;height:34px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:18px;font-weight:800}
-#toast button{margin-left:auto;background:none;font-size:17px;color:#111;padding:4px 8px}
+/* Aviso (toast): mensagem pequena e centralizada na tela, calma, com
+   fundo escuro suave — some sozinha depois de poucos segundos. A API
+   continua a mesma: toast(t) mostra, esconderToast() esconde. */
+#toast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);z-index:80;width:max-content;max-width:88vw;background:rgba(30,32,38,.96);color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:12px 20px;display:none;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.45);font-size:15px;font-weight:600;line-height:1.4;opacity:0;transition:opacity .2s ease,transform .2s ease}
+#toast.mostrar{display:block;opacity:1;transform:translate(-50%,-50%) scale(1)}
 /* aviso de cookies: diálogo grande na primeira visita, nada guardado antes de aceitar */
 #cookies-banner{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:90;display:none;align-items:flex-end;justify-content:center}
 #cookies-banner.aberto{display:flex}
@@ -253,6 +257,43 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
 #view-criar-estudio .aviso-banco b,#view-publicar-jogo .aviso-banco b{color:#0f172a}
 #view-criar-estudio a,#view-publicar-jogo a{color:#1d4ed8}
 #view-criar-estudio .voltar,#view-publicar-jogo .voltar{color:#1d4ed8}
+/* ===== Assistente passo a passo (wizard): uma pergunta por tela =====
+   Cartão escuro de cantos bem arredondados, no estilo da página de
+   Contato (título grande em negrito e maiúsculas, caixa interna mais
+   escura e arredondada para avisos, rótulos em maiúsculas e negrito,
+   campos escuros com bordas bem arredondadas), sobre o fundo pastel
+   da página (azul para criar estúdio, verde para publicar jogo).
+   De cima para baixo no cartão: barra de progresso verde, número da
+   pergunta grande, a pergunta em letras menores, o campo de resposta
+   embaixo e os botões Voltar e Próximo dentro do cartão. */
+.wz-card{background:#262a33;border:1px solid rgba(255,255,255,.09);border-radius:24px;padding:20px 18px;box-shadow:0 4px 18px rgba(0,0,0,.18);color:#f4f4f5}
+.wz-barra{height:10px;background:#1a1c20;border-radius:999px;overflow:hidden}
+.wz-preenchimento{height:100%;background:#22c55e;border-radius:999px;transition:width .3s ease}
+.wz-contagem{margin:8px 0 0;font-size:13px;font-weight:700;color:#a8aeb9;letter-spacing:.03em}
+.wz-numero{margin:12px 0 6px;font-size:26px;font-weight:900;letter-spacing:-.02em;line-height:1.05;text-transform:uppercase;color:#fff}
+.wz-pergunta{margin:0 0 14px;font-size:16px;line-height:1.45;color:#d4d4d8}
+.wz-aviso{background:#1a1c20;border:1px solid rgba(255,255,255,.07);border-radius:16px;padding:14px;font-size:15px;line-height:1.5;color:#d4d4d8;margin:0 0 14px}
+.wz-aviso b{color:#fff}
+.wz-rotulo{display:block;font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#c8ccd2;margin:0 0 2px}
+.wz-rotulo .opc{color:#a8aeb9}
+.wz-rotulo .obr{color:#4ade80}
+#view-criar-estudio .wz-card input,#view-criar-estudio .wz-card select,#view-criar-estudio .wz-card textarea,
+#view-publicar-jogo .wz-card input,#view-publicar-jogo .wz-card select,#view-publicar-jogo .wz-card textarea{width:100%;padding:14px;margin:6px 0 10px;border-radius:16px;border:1px solid #3a3d44;background:#101112;color:#fff;font-size:16px}
+#view-criar-estudio .wz-card input[type=checkbox],#view-publicar-jogo .wz-card input[type=checkbox]{width:auto;margin:0 8px 0 0;padding:0}
+#view-criar-estudio .wz-card .campo-ajuda,#view-publicar-jogo .wz-card .campo-ajuda{color:#a8aeb9;margin:-4px 0 10px}
+#view-criar-estudio .wz-card label.wz-check,#view-publicar-jogo .wz-card label.wz-check{display:block;background:none;border:0;border-radius:0;padding:0;margin:6px 0 10px;color:#d4d4d8;text-transform:none;letter-spacing:0;font-size:15px;font-weight:400;line-height:1.45}
+.wz-check input{flex:none}
+.wz-check a{color:#4ade80}
+.wz-arquivo-nome{font-size:13px;color:#4ade80;margin:-4px 0 10px;word-break:break-all}
+.wz-erro{display:none;background:#3a1414;border:1px solid #7a2b2b;color:#ffd7d7;border-radius:12px;padding:12px 14px;font-size:15px;font-weight:600;margin:10px 0}
+.wz-erro.mostrar{display:block}
+.wz-botoes{display:flex;gap:8px;margin-top:14px}
+.wz-botoes .btn{flex:1}
+.wz-botoes .btn.grande{flex:2}
+.wz-resumo{margin:0 0 12px}
+.wz-linha{display:flex;justify-content:space-between;gap:12px;padding:9px 2px;border-bottom:1px solid rgba(255,255,255,.09);font-size:14px;line-height:1.4}
+.wz-linha span{color:#a8aeb9;flex:none}
+.wz-linha b{color:#fff;text-align:right;word-break:break-word;font-weight:600}
 /* ===== Versão de computador (desktop) — só vale em tela grande; o celular não muda nada ===== */
 @media(min-width:768px){
   main,footer{max-width:960px;padding:16px 20px 32px}
@@ -327,25 +368,28 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
     <button id="nav-inicio" class="ativo" onclick="mostrarInicio()" aria-label="Início"><span id="ic-inicio"></span></button>
     <button id="nav-curtidos" onclick="mostrarCurtidos()"><span id="ic-curtidos"></span>Curtidos</button>
     <button id="nav-novos" onclick="mostrarNovos()"><span id="ic-novos"></span>Novos</button>
-    <button id="nav-menu" onclick="alternarMenu()"><span id="ic-menu"></span>Menu</button>
+    <button id="nav-menu" onclick="mostrarMenu()"><span id="ic-menu"></span>Menu</button>
     <button id="nav-buscar" onclick="alternarBusca()"><span id="ic-buscar"></span>Buscar</button>
     <button id="nav-doar" onclick="abrirDoacao()"><span id="ic-doar"></span>Doar</button>
   </div>
   <div id="busca-area"><input id="busca" type="search" placeholder="Buscar jogo pelo nome" autocomplete="off" oninput="aplicarFiltros()"></div>
 
-  <div id="menu-card" class="card">
-    <div class="menu-topo"><img src="/icone-192.png" alt="Ícone da WX STORE, um controle de videogame"><span><b>WX STORE</b><small>Menu da loja</small></span></div>
-    <button class="linha" onclick="fecharMenu();mostrarEstudio()"><span id="ic-dev"></span><span><b>Desenvolvedor</b><span id="dev-sub">Meu estúdio: entrar, criar e publicar</span></span></button>
-    <button class="linha" onclick="fecharMenu();mostrarInicio()"><span id="ic-jogos"></span><span><b>Jogos</b><span>Voltar pra vitrine</span></span></button>
-    <button class="linha" onclick="fecharMenu();mostrarSobre()"><span id="ic-sobre"></span><span><b>Sobre a WX STORE</b><span>Quem é a WX Games e o que a loja faz</span></span></button>
-    <button class="linha" onclick="fecharMenu();mostrarContato()"><span id="ic-contato"></span><span><b>Contato</b><span>Fale com a WX Games por e-mail</span></span></button>
-    <button class="linha" onclick="fecharMenu();mostrarPrivacidade()"><span id="ic-priv"></span><span><b>Política de Privacidade</b><span>O que a loja guarda e como usa</span></span></button>
-    <button class="linha" onclick="fecharMenu();mostrarTermos()"><span id="ic-termos"></span><span><b>Termos de Uso</b><span>Regras para jogar e publicar</span></span></button>
-    <button class="linha" onclick="fecharMenu();mostrarPoliticaCookies()"><span id="ic-politica-cookies"></span><span><b>Política de Cookies</b><span>Quais cookies a loja usa e como recusar</span></span></button>
-    <button class="linha" onclick="fecharMenu();atualizarLoja()"><span id="ic-atualizar"></span><span><b>Atualizar a loja</b><span>Versão 28/12/2026 · conferir jogos novos</span></span></button>
-    <button class="linha" onclick="fecharMenu();abrirCookies()"><span id="ic-cookies"></span><span><b>Cookies e dados salvos</b><span id="cookies-sub">Login do estúdio salvo neste celular</span></span></button>
-    <button class="linha" id="menu-dona" hidden onclick="fecharMenu();mostrarEstudio();setTimeout(()=>{if(window._abrirDona)window._abrirDona();},300)"><span id="ic-dona"></span><span><b>Painel da dona</b><span>Estúdios, saques e jogos</span></span></button>
-  </div>
+  <section id="view-menu" hidden>
+    <div class="card">
+      <div class="menu-topo"><img src="/icone-192.png" alt="Ícone da WX STORE, um controle de videogame"><span><b>WX STORE</b><small>Menu da loja</small></span></div>
+      <button class="linha" onclick="mostrarEstudio()"><span id="ic-dev"></span><span><b>Desenvolvedor</b><span id="dev-sub">Meu estúdio: entrar, criar e publicar</span></span></button>
+      <button class="linha" onclick="mostrarInicio()"><span id="ic-jogos"></span><span><b>Jogos</b><span>Voltar pra vitrine</span></span></button>
+      <button class="linha" onclick="mostrarSobre()"><span id="ic-sobre"></span><span><b>Sobre a WX STORE</b><span>Quem é a WX Games e o que a loja faz</span></span></button>
+      <button class="linha" onclick="mostrarContato()"><span id="ic-contato"></span><span><b>Contato</b><span>Fale com a WX Games por e-mail</span></span></button>
+      <button class="linha" onclick="mostrarPrivacidade()"><span id="ic-priv"></span><span><b>Política de Privacidade</b><span>O que a loja guarda e como usa</span></span></button>
+      <button class="linha" onclick="mostrarTermos()"><span id="ic-termos"></span><span><b>Termos de Uso</b><span>Regras para jogar e publicar</span></span></button>
+      <button class="linha" onclick="mostrarPoliticaCookies()"><span id="ic-politica-cookies"></span><span><b>Política de Cookies</b><span>Quais cookies a loja usa e como recusar</span></span></button>
+      <button class="linha" onclick="abrirDoacao()"><span id="ic-doar-menu"></span><span><b>Doar</b><span>Apoie a loja com qualquer valor via Pix</span></span></button>
+      <button class="linha" onclick="mostrarInicio();atualizarLoja()"><span id="ic-atualizar"></span><span><b>Atualizar a loja</b><span>Versão 28/12/2026 · conferir jogos novos</span></span></button>
+      <button class="linha" onclick="abrirCookies()"><span id="ic-cookies"></span><span><b>Cookies e dados salvos</b><span id="cookies-sub">Login do estúdio salvo neste celular</span></span></button>
+      <button class="linha" id="menu-dona" hidden onclick="mostrarEstudio();setTimeout(()=>{if(window._abrirDona)window._abrirDona();},300)"><span id="ic-dona"></span><span><b>Painel da dona</b><span>Estúdios, saques e jogos</span></span></button>
+    </div>
+  </section>
 
   <section id="view-inicio">
     <div class="vitrine">
@@ -355,7 +399,7 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
     <div id="lancamento-area"></div>
     <h2 class="sec"><span id="ic-carrinho"></span>Para você</h2>
     <p class="sub" id="para-voce-sub">Jogos novos · grátis, direto no navegador</p>
-    <div class="aviso-banco"><b>Banco de dados:</b> os jogos e os estúdios ficam guardados no banco de dados. Quando um estúdio publica um jogo, ele aparece aqui sem precisar de link novo.</div>
+    <div class="aviso-banco"><b>Banco de dados:</b> os jogos e os estúdios ficam guardados no banco de dados.</div>
     <button id="ordenar-btn" onclick="abrirFiltros()"><span id="ic-ordenar"></span><b>Ordenar e filtrar</b><span id="ordenar-resumo">Novos · Todos</span><span class="seta">⌄</span></button>
     <div id="filtros">
       <label>Ordenar
@@ -556,7 +600,7 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
   </div>
 </div>
 
-<div id="toast"><span class="ok">✓</span><span id="toast-texto"></span><button onclick="esconderToast()">✕</button></div>
+<div id="toast"><span id="toast-texto"></span></div>
 
 <script>
 /* Ícones preto e branco (SVG, sem emoji) */
@@ -577,7 +621,7 @@ cart:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d
 trophy:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 5H4a3 3 0 0 0 3 5M17 5h3a3 3 0 0 1-3 5M12 14v4M8 21h8M10 18h4"/></svg>',
 flame:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M12 3c1 3-2 4.5-2 7a4 4 0 0 0 8 0c0-1.5-.5-2.5-1-3.5C16 8 15 8 15 6.5 14 5 13 4 12 3z"/><path d="M12 21a6 6 0 0 1-6-6c0-2 1-3.5 2-5"/></svg>'
 };
-const ICONS={"ic-inicio":IC.gamepad,"ic-curtidos":IC.flame,"ic-novos":IC.spark,"ic-menu":IC.menu,"ic-buscar":IC.search,"ic-doar":IC.heart,"ic-dev":IC.user,"ic-jogos":IC.cart,"ic-termos":IC.doc,"ic-atualizar":IC.refresh,"ic-cookies":IC.shield,"ic-dona":IC.shield,"ic-ordenar":IC.sliders,"ic-carrinho":IC.cart,"ic-sobre":IC.doc,"ic-contato":IC.share,"ic-priv":IC.shield,"ic-politica-cookies":IC.shield};
+const ICONS={"ic-inicio":IC.gamepad,"ic-curtidos":IC.flame,"ic-novos":IC.spark,"ic-menu":IC.menu,"ic-buscar":IC.search,"ic-doar":IC.heart,"ic-doar-menu":IC.heart,"ic-dev":IC.user,"ic-jogos":IC.cart,"ic-termos":IC.doc,"ic-atualizar":IC.refresh,"ic-cookies":IC.shield,"ic-dona":IC.shield,"ic-ordenar":IC.sliders,"ic-carrinho":IC.cart,"ic-sobre":IC.doc,"ic-contato":IC.share,"ic-priv":IC.shield,"ic-politica-cookies":IC.shield};
 Object.keys(ICONS).forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=ICONS[id];});
 // Cookies: nada é guardado no telefone antes de aceitar.
 // O nome do estúdio e a senha ficam guardados no SERVIDOR (a senha
@@ -624,9 +668,13 @@ function toast(t){
   document.getElementById("toast-texto").textContent=t;
   el.classList.add("mostrar");
   clearTimeout(toastTimer);
-  toastTimer=setTimeout(esconderToast,5000);
+  toastTimer=setTimeout(esconderToast,4000);
 }
 function esconderToast(){document.getElementById("toast").classList.remove("mostrar");}
+/* Som bonitinho de botão: um bip suave gerado no próprio celular, sem arquivo nenhum */
+let ctxSom=null;
+function somBotao(){try{ctxSom=ctxSom||new (window.AudioContext||window.webkitAudioContext)();if(ctxSom.state==="suspended")ctxSom.resume();const t=ctxSom.currentTime,o=ctxSom.createOscillator(),g=ctxSom.createGain();o.type="sine";o.frequency.setValueAtTime(620,t);o.frequency.exponentialRampToValueAtTime(920,t+0.07);g.gain.setValueAtTime(0.07,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.1);o.connect(g);g.connect(ctxSom.destination);o.start(t);o.stop(t+0.11);}catch(e){}}
+document.addEventListener("click",function(ev){if(ev.target.closest("button,a,.linha,.rank,.lancamento,.jogo"))somBotao();});
 const MUSE_LINK="https://muse.ai/s/gameforge-xgxq6xnljx0pxeja/e84VOEfKHPXZn4Y6eQC6YygyCK-uvKl-K9j9UMum7jE";
 const linkJogo=(id)=>"https://wxstore.online/?jogo="+id;
 let jogos=[],curtidosSo=false,bannerIdx=0,bannerTimer=null,_estudio=undefined,categoriaFiltro="",buscaTexto="";
@@ -663,8 +711,7 @@ function cardJogo(j){
     +'<p>por <b style="color:#fff">'+esc(j.estudio)+'</b> · '+esc(j.categoria||"Outros")+' · '+(j.plays||0)+' partidas · ♥ '+(j.curtidas||0)+'</p></div>';
 }
 function mostrarView(id){
-  ["view-inicio","view-detalhe","view-estudio","view-criar-estudio","view-publicar-jogo","view-termos","view-sobre","view-contato","view-privacidade","view-cookies"].forEach(v=>{document.getElementById(v).hidden=(v!==id);});
-  document.getElementById("menu-card").classList.remove("aberto");
+  ["view-inicio","view-detalhe","view-estudio","view-criar-estudio","view-publicar-jogo","view-termos","view-sobre","view-contato","view-privacidade","view-cookies","view-menu"].forEach(v=>{document.getElementById(v).hidden=(v!==id);});
   window.scrollTo(0,0);
 }
 function marcarNav(id){
@@ -688,13 +735,12 @@ function abrirPaginaPeloEndereco(){
   return false;
 }
 function mostrarEstudio(){marcarNav("nav-menu");mostrarView("view-estudio");carregarEstudio();}
-function alternarMenu(){const m=document.getElementById("menu-card");m.classList.toggle("aberto");if(m.classList.contains("aberto")){fecharBusca();marcarNav("nav-menu");}else{marcarNav("nav-inicio");}}
-function fecharMenu(){document.getElementById("menu-card").classList.remove("aberto");document.getElementById("nav-menu").classList.remove("ativo");}
+function mostrarMenu(){fecharBusca();marcarNav("nav-menu");mostrarView("view-menu");}
 function fecharBusca(){const a=document.getElementById("busca-area");a.classList.remove("aberto");document.getElementById("nav-buscar").classList.remove("ativo");}
 function alternarBusca(){
   const a=document.getElementById("busca-area");
   a.classList.toggle("aberto");
-  if(a.classList.contains("aberto")){fecharMenu();marcarNav("nav-buscar");document.getElementById("busca").focus();}
+  if(a.classList.contains("aberto")){marcarNav("nav-buscar");document.getElementById("busca").focus();}
   else {document.getElementById("busca").value="";buscaTexto="";aplicarFiltros();marcarNav("nav-inicio");}
 }
 function abrirFiltros(){document.getElementById("filtros").classList.toggle("aberto");}
@@ -945,18 +991,279 @@ function abaEstudio(nome,btn){
   const el=document.getElementById("aba-"+nome); if(el) el.classList.add("ativo");
 }
 function mostrarCriar(){
-  // Criar estúdio é uma página só com o formulário inteiro, fundo azul pastel.
+  // Criar estúdio é uma página só com o assistente passo a passo, fundo azul pastel.
   const criar=document.getElementById("criar");
   if(criar){document.getElementById("criar-area").appendChild(criar);criar.hidden=false;}
   mostrarView("view-criar-estudio");
+  iniciarWizardCriar();
 }
 function voltarParaEstudio(){mostrarEstudio();}
-function mostrarPublicarJogo(){
-  // Publicar jogo é uma página só com o formulário inteiro, fundo verde pastel.
+function mostrarPublicarJogo(editar){
+  // Publicar jogo é uma página só, fundo verde pastel.
+  // Jogo NOVO usa o assistente passo a passo; ATUALIZAR um jogo já
+  // publicado usa o formulário inteiro de antes (sem wizard).
   const aba=document.getElementById("aba-publicar");
   if(aba){document.getElementById("publicar-area").appendChild(aba);aba.classList.add("ativo");}
+  const form=document.getElementById("form-jogo");
+  const wz=document.getElementById("wizard-jogo");
+  const ehEditar=!!editar||(document.getElementById("jogo_id_editar")&&document.getElementById("jogo_id_editar").value);
+  if(ehEditar){
+    if(wz)wz.hidden=true;
+    if(form)form.hidden=false;
+  }else{
+    if(form)form.hidden=true;
+    const hid=document.getElementById("jogo_id_editar");if(hid)hid.value="";
+    if(wz){wz.hidden=false;iniciarWizardJogo();}
+  }
   mostrarView("view-publicar-jogo");
 }
+/* ===== Assistente passo a passo (wizard) =====
+   Uma pergunta por tela. O wizard só muda a apresentação: no fim,
+   manda os MESMOS campos, com os MESMOS nomes, para as MESMAS rotas
+   de antes (POST /api/estudios e POST /api/jogos).
+   passo -1 = tela de introdução (não conta na barra de progresso);
+   passo total = resumo final, com o botão de enviar. */
+const _wizards={};
+const TERMOS_HTML='Li e aceito os <a href="#" onclick="mostrarTermos();return false;">Termos de Uso</a> e a <a href="#" onclick="mostrarPrivacidade();return false;">Política de Privacidade</a>.';
+function wzCriar(id,cfg){
+  const w={id,cfg,passo:-1,valores:{},arquivos:{},enviando:false};
+  _wizards[id]=w;
+  wzRender(w);
+  return w;
+}
+function wzTextoResumo(p,w){
+  if(p.tipo==="checkbox")return w.valores[p.id]?"Marcado":"Não marcado";
+  if(p.tipo==="arquivos"){
+    const partes=[];
+    if(w.arquivos.arquivo)partes.push("Arquivo: "+w.arquivos.arquivo.name);
+    if(w.arquivos.arquivo_gerenciador)partes.push("Gerenciador: "+w.arquivos.arquivo_gerenciador.name);
+    return partes.length?partes.join(" · "):"—";
+  }
+  if(p.tipo==="file")return w.arquivos[p.id]?w.arquivos[p.id].name:"—";
+  if(p.tipo==="senha")return w.valores[p.id]?"••••••":"—";
+  const v=w.valores[p.id];
+  return (v===undefined||v==="")?"—":String(v);
+}
+function wzCampoHtml(p,w){
+  const base="wz-"+w.id+"-";
+  const val=(w.valores[p.id]!==undefined&&w.valores[p.id]!=="")?w.valores[p.id]:(p.padrao||"");
+  const rotulo='<div class="wz-rotulo">'+esc(p.rotulo)+(p.obrigatorio?' <span class="obr">(obrigatório)</span>':' <span class="opc">(opcional)</span>')+'</div>';
+  if(p.tipo==="checkbox"){
+    return '<label class="wz-check"><input type="checkbox" id="'+base+p.id+'" style="width:auto;margin:0 8px 0 0"'+(w.valores[p.id]?" checked":"")+'>'+(p.textoHtml||esc(p.texto||""))+'</label>';
+  }
+  if(p.tipo==="select"){
+    const atual=(w.valores[p.id]!==undefined&&w.valores[p.id]!=="")?w.valores[p.id]:(p.padrao||"");
+    const opcoes=(p.primeira?'<option value="">'+esc(p.primeira)+'</option>':"")+p.opcoes.map(o=>'<option'+(o===atual?' selected':'')+'>'+esc(o)+'</option>').join("");
+    return rotulo+'<select id="'+base+p.id+'">'+opcoes+'</select>';
+  }
+  if(p.tipo==="textarea"){
+    return rotulo+'<textarea id="'+base+p.id+'" rows="3" placeholder="'+esc(p.placeholder||"")+'">'+esc(val)+'</textarea>';
+  }
+  if(p.tipo==="file"){
+    const nomeArq=w.arquivos[p.id]?'<div class="wz-arquivo-nome">Escolhido: '+esc(w.arquivos[p.id].name)+'</div>':"";
+    return rotulo+'<input type="file" id="'+base+p.id+'" accept="image/*" onchange="wzArquivo(\''+w.id+'\',\''+p.id+'\',this)">'+nomeArq;
+  }
+  if(p.tipo==="arquivos"){
+    const n1=w.arquivos.arquivo?'<div class="wz-arquivo-nome">Escolhido: '+esc(w.arquivos.arquivo.name)+'</div>':"";
+    const n2=w.arquivos.arquivo_gerenciador?'<div class="wz-arquivo-nome">Escolhido: '+esc(w.arquivos.arquivo_gerenciador.name)+'</div>':"";
+    return '<div class="wz-rotulo">ARQUIVO DO JOGO (.HTML OU .ZIP) <span class="obr">(obrigatório)</span></div>'
+      +'<input type="file" id="'+base+'arquivo" accept=".html,.zip" onchange="wzArquivo(\''+w.id+'\',\'arquivo\',this)">'+n1
+      +'<div class="wz-rotulo">OU PELO GERENCIADOR DE ARQUIVOS</div>'
+      +'<input type="file" id="'+base+'arquivo_gerenciador" onchange="wzArquivo(\''+w.id+'\',\'arquivo_gerenciador\',this)">'+n2;
+  }
+  const tipoHtml={texto:"text",email:"email",tel:"tel",senha:"password",numero:"number"}[p.tipo]||"text";
+  return rotulo+'<input type="'+tipoHtml+'" id="'+base+p.id+'" value="'+esc(val)+'" placeholder="'+esc(p.placeholder||"")+'"'+(p.tipo==="numero"?' min="1" max="120"':"")+(p.tipo==="email"?' autocomplete="email"':"")+(p.tipo==="senha"?' autocomplete="new-password"':"")+(p.tipo==="tel"?' autocomplete="tel"':"")+'>';
+}
+function wzRender(w){
+  const el=document.getElementById(w.cfg.el);
+  if(!el)return;
+  const total=w.cfg.passos.length;
+  if(w.passo===-1){
+    el.innerHTML='<div class="wz-card">'
+      +'<h2 class="wz-numero">'+esc(w.cfg.intro.titulo)+'</h2>'
+      +'<div class="wz-aviso">'+w.cfg.intro.texto+'</div>'
+      +'<p class="wz-erro" id="wz-erro-'+w.id+'"></p>'
+      +'<div class="wz-botoes"><button class="btn escuro" onclick="wzVoltar(\''+w.id+'\')">Voltar</button>'
+      +'<button class="btn verde" onclick="wzProximo(\''+w.id+'\')">Começar</button></div></div>';
+    return;
+  }
+  if(w.passo>=total){
+    const linhas=w.cfg.passos.map(p=>'<div class="wz-linha"><span>'+esc(p.rotuloResumo||p.rotulo)+'</span><b>'+esc(wzTextoResumo(p,w))+'</b></div>').join("");
+    el.innerHTML='<div class="wz-card">'
+      +'<div class="wz-barra"><div class="wz-preenchimento" style="width:100%"></div></div>'
+      +'<div class="wz-contagem">Tudo respondido</div>'
+      +'<h2 class="wz-numero">'+esc(w.cfg.resumoTitulo)+'</h2>'
+      +'<p class="wz-pergunta">'+esc(w.cfg.resumoTexto)+'</p>'
+      +'<div class="wz-resumo">'+linhas+'</div>'
+      +'<p class="wz-erro" id="wz-erro-'+w.id+'"></p>'
+      +'<div class="wz-botoes"><button class="btn escuro" onclick="wzVoltar(\''+w.id+'\')">Voltar</button>'
+      +'<button class="btn verde grande" id="wz-enviar-'+w.id+'" onclick="wzEnviar(\''+w.id+'\')">'+esc(w.cfg.botaoFinal)+'</button></div></div>';
+    return;
+  }
+  const p=w.cfg.passos[w.passo];
+  const n=w.passo+1;
+  const pct=Math.round(n/total*100);
+  el.innerHTML='<div class="wz-card">'
+    +'<div class="wz-barra"><div class="wz-preenchimento" style="width:'+pct+'%"></div></div>'
+    +'<div class="wz-contagem">Pergunta '+n+' de '+total+'</div>'
+    +'<h2 class="wz-numero">Pergunta '+n+'</h2>'
+    +'<p class="wz-pergunta">'+esc(p.pergunta)+'</p>'
+    +wzCampoHtml(p,w)
+    +(p.ajuda?'<p class="campo-ajuda">'+esc(p.ajuda)+'</p>':"")
+    +'<p class="wz-erro" id="wz-erro-'+w.id+'"></p>'
+    +'<div class="wz-botoes"><button class="btn escuro" onclick="wzVoltar(\''+w.id+'\')">Voltar</button>'
+    +'<button class="btn verde" onclick="wzProximo(\''+w.id+'\')">Próximo</button></div></div>';
+  const campo=document.getElementById("wz-"+w.id+"-"+p.id);
+  if(campo&&(p.tipo==="texto"||p.tipo==="email"||p.tipo==="tel"||p.tipo==="numero"||p.tipo==="senha"||p.tipo==="textarea"))campo.focus();
+}
+function wzLerPasso(w,p){
+  const base="wz-"+w.id+"-";
+  if(p.tipo==="checkbox"){
+    const el=document.getElementById(base+p.id);
+    if(el)w.valores[p.id]=el.checked;
+    return;
+  }
+  if(p.tipo==="arquivos"||p.tipo==="file")return; // arquivos já vão para w.arquivos no onchange
+  const el=document.getElementById(base+p.id);
+  if(!el)return;
+  w.valores[p.id]=p.tipo==="senha"?String(el.value||""):String(el.value||"").trim();
+}
+function wzArquivo(wid,campo,input){
+  const w=_wizards[wid];if(!w)return;
+  if(input.files&&input.files[0]){
+    w.arquivos[campo]=input.files[0];
+    let alvo=input.nextSibling;
+    while(alvo&&!(alvo.nodeType===1&&alvo.classList&&alvo.classList.contains("wz-arquivo-nome")))alvo=alvo.nextSibling;
+    if(!alvo){alvo=document.createElement("div");alvo.className="wz-arquivo-nome";input.parentNode.insertBefore(alvo,input.nextSibling);}
+    alvo.textContent="Escolhido: "+input.files[0].name;
+  }
+}
+function wzMostrarErro(w,msg){
+  const el=document.getElementById("wz-erro-"+w.id);
+  if(el){el.textContent=msg;el.classList.add("mostrar");}
+}
+function wzProximo(id){
+  const w=_wizards[id];if(!w||w.enviando)return;
+  if(w.passo===-1){w.passo=0;wzRender(w);return;}
+  if(w.passo<w.cfg.passos.length){
+    const p=w.cfg.passos[w.passo];
+    wzLerPasso(w,p);
+    const erro=p.validar?p.validar(w):"";
+    if(erro){wzMostrarErro(w,erro);return;}
+    w.passo++;
+    wzRender(w);
+  }
+}
+function wzVoltar(id){
+  const w=_wizards[id];if(!w||w.enviando)return;
+  if(w.passo===-1){voltarParaEstudio();return;}
+  if(w.passo<w.cfg.passos.length)wzLerPasso(w,w.cfg.passos[w.passo]);
+  w.passo--;
+  wzRender(w);
+}
+async function wzEnviar(id){
+  const w=_wizards[id];if(!w||w.enviando)return;
+  const btn=document.getElementById("wz-enviar-"+id);
+  const erroEl=document.getElementById("wz-erro-"+id);
+  w.enviando=true;
+  if(btn){btn.disabled=true;btn.textContent="Enviando…";}
+  if(erroEl)erroEl.classList.remove("mostrar");
+  try{
+    await w.cfg.enviar(w);
+  }catch(err){
+    const msg=(err&&err.message)||"Não deu para enviar. Tente de novo.";
+    if(erroEl){erroEl.textContent=msg;erroEl.classList.add("mostrar");}
+    toast(msg);
+    w.enviando=false;
+    if(btn){btn.disabled=false;btn.textContent=w.cfg.botaoFinal;}
+  }
+}
+// Criar estúdio: 13 perguntas, na mesma ordem do formulário de antes.
+const WZ_CRIAR={
+  el:"wizard-criar",
+  intro:{titulo:"Criar estúdio",texto:"<b>O que é um estúdio?</b><br>Um estúdio é a sua conta de criador na WX STORE. É com ele que você publica jogos, vê quantas partidas os seus jogos fizeram e pede o saque da comissão. Os jogos continuam sendo seus: a loja não fica com o jogo de ninguém."},
+  passos:[
+    {id:"nome",rotulo:"Nome do estúdio",pergunta:"Qual é o nome do seu estúdio?",tipo:"texto",placeholder:"Ex.: WX Games",obrigatorio:true,ajuda:"É o nome que aparece embaixo de cada jogo seu, como \"por WX Games\".",validar:(w)=>w.valores.nome?"":"Escreva o nome do estúdio."},
+    {id:"email",rotulo:"E-mail",pergunta:"Qual é o e-mail do estúdio?",tipo:"email",placeholder:"voce@email.com",obrigatorio:true,ajuda:"É com este e-mail que você entra no estúdio. A gente não mostra o seu e-mail para os jogadores.",validar:(w)=>(w.valores.email||"").includes("@")?"":"Escreva um e-mail válido, com @."},
+    {id:"telefone",rotulo:"Telefone / WhatsApp",pergunta:"Qual é o telefone ou WhatsApp do estúdio?",tipo:"tel",placeholder:"(22) 99999-9999",ajuda:"Opcional. Serve para a loja falar com você sobre saques e jogos."},
+    {id:"sobre",rotulo:"Sobre o estúdio",pergunta:"Conte um pouco sobre o seu estúdio.",tipo:"textarea",placeholder:"Ex.: Fazemos jogos de corrida e aventura para celular.",ajuda:"Opcional. Conte em poucas linhas o que o seu estúdio faz."},
+    {id:"tipo_jogo",rotulo:"Tipo de jogo",pergunta:"Que tipo de jogo você mais publica?",tipo:"select",primeira:"Escolha um tipo",opcoes:["Ação","Aventura","Puzzle","Corrida","Cartas","Outros"]},
+    {id:"site_rede_social",rotulo:"Site ou rede social",pergunta:"Qual é o site ou a rede social do estúdio?",tipo:"texto",placeholder:"Ex.: https://seusite.com ou @seuestudio",ajuda:"Opcional. Um link para os jogadores conhecerem o seu trabalho."},
+    {id:"equipe_tamanho",rotulo:"Equipe do estúdio",pergunta:"Quantas pessoas tem na equipe do estúdio?",tipo:"select",primeira:"Escolha uma opção",opcoes:["Só eu","2 a 3 pessoas","4 a 10 pessoas","Mais de 10 pessoas"],obrigatorio:true,validar:(w)=>w.valores.equipe_tamanho?"":"Diga quantas pessoas tem na equipe do estúdio."},
+    {id:"idade",rotulo:"Sua idade",pergunta:"Qual é a sua idade?",tipo:"numero",placeholder:"Ex.: 25",obrigatorio:true,ajuda:"Se você tem menos de 18 anos, um responsável maior de 18 anos precisa criar o estúdio por você.",validar:(w)=>{const n=parseInt(String(w.valores.idade||""),10);if(!n||n<1||n>120)return "Diga a sua idade.";if(n<18)return "Se você tem menos de 18 anos, um responsável maior de 18 anos precisa criar o estúdio por você.";return "";}},
+    {id:"experiencia",rotulo:"Sua experiência",pergunta:"Qual é a sua experiência com jogos?",tipo:"textarea",placeholder:"Ex.: Já fiz 2 jogos para celular e publico jogos há 1 ano.",ajuda:"Opcional. Conte em poucas linhas a sua experiência com jogos."},
+    {id:"marca_registrada",rotulo:"Marca registrada",pergunta:"O estúdio tem marca registrada?",tipo:"select",primeira:"Escolha uma opção",opcoes:["Sim","Não","Em processo"],obrigatorio:true,validar:(w)=>w.valores.marca_registrada?"":"Diga se o estúdio tem marca registrada."},
+    {id:"senha",rotulo:"Senha",pergunta:"Crie uma senha para o estúdio.",tipo:"senha",placeholder:"Crie uma senha forte",obrigatorio:true,ajuda:"Guarde a sua senha. A loja não mostra a senha de ninguém, nem para a dona.",validar:(w)=>(w.valores.senha||"").length>=6?"":"A senha precisa ter 6 letras ou mais."},
+    {id:"senha2",rotulo:"Confirmar a senha",pergunta:"Digite a senha de novo.",tipo:"senha",placeholder:"Digite a senha de novo",obrigatorio:true,validar:(w)=>{if(!w.valores.senha2)return "Digite a senha de novo.";if(w.valores.senha2!==w.valores.senha)return "As duas senhas não são iguais. Digite a mesma senha nos dois campos.";return "";}},
+    {id:"aceito_termos",rotulo:"Termos de Uso",pergunta:"Para criar o estúdio, leia e aceite os Termos de Uso e a Política de Privacidade.",tipo:"checkbox",textoHtml:TERMOS_HTML,obrigatorio:true,validar:(w)=>w.valores.aceito_termos?"":"Para criar o estúdio, marque que você leu e aceitou os Termos de Uso e a Política de Privacidade."}
+  ],
+  resumoTitulo:"Confira tudo",
+  resumoTexto:"Veja se está tudo certo antes de criar o estúdio. Para mudar alguma coisa, toque em Voltar.",
+  botaoFinal:"Criar estúdio",
+  enviar:async(w)=>{
+    const v=w.valores;
+    await api("/api/estudios",{method:"POST",body:JSON.stringify({nome:v.nome,email:v.email,telefone:v.telefone||"",senha:v.senha,sobre:v.sobre||"",tipo_jogo:v.tipo_jogo||"",site_rede_social:v.site_rede_social||"",equipe_tamanho:v.equipe_tamanho,idade:parseInt(v.idade,10),experiencia:v.experiencia||"",marca_registrada:v.marca_registrada,aceito_termos:true,aceito_cookies:cookiesAceitos()})});
+    const conf=await api("/api/estudios/eu");
+    if(!conf.estudio)throw new Error("Criou, mas o celular não guardou o login. Ativa os cookies do navegador e tenta entrar.");
+    toast("Pronto: o login do seu estúdio fica salvo neste celular.");
+    mostrarEstudio();
+  }
+};
+// Publicar jogo: 16 perguntas, na mesma ordem do formulário de antes.
+// O arquivo do jogo é uma pergunta só, com as duas opções juntas
+// (escolher o arquivo ou pelo gerenciador de arquivos): vale uma das duas.
+const WZ_JOGO={
+  el:"wizard-jogo",
+  intro:{titulo:"Publicar jogo",texto:"<b>Seu jogo vai para revisão antes de aparecer na loja.</b><br>Depois que você publicar, a dona olha o jogo e aprova ou recusa. Se recusar, ela escreve o motivo e você vê o motivo aqui, nos seus jogos."},
+  passos:[
+    {id:"nome",rotulo:"Nome do jogo",pergunta:"Qual é o nome do jogo?",tipo:"texto",placeholder:"Ex.: Garrafa Flip 3D",obrigatorio:true,validar:(w)=>w.valores.nome?"":"Escreva o nome do jogo."},
+    {id:"descricao",rotulo:"Descrição",pergunta:"Descreva o seu jogo.",tipo:"textarea",placeholder:"Ex.: Um jogo de corrida maluca com carros 3D.",obrigatorio:true,ajuda:"Obrigatória. O Google AdSense exige uma descrição em cada jogo.",validar:(w)=>w.valores.descricao?"":"Escreva uma descrição para o jogo. O Google AdSense exige descrição em cada jogo."},
+    {id:"categoria",rotulo:"Categoria",pergunta:"De qual categoria é o seu jogo?",tipo:"select",padrao:"Outros",opcoes:["Ação","Aventura","Cartas","Estratégia","Plataforma","Puzzle","Outros"]},
+    {id:"como_jogar",rotulo:"Como se joga",pergunta:"Como se joga? Explique os controles.",tipo:"textarea",placeholder:"Ex.: Toque na tela para pular e desvie dos obstáculos.",obrigatorio:true,ajuda:"Obrigatório. Explique os controles em poucas linhas, para quem nunca jogou entender.",validar:(w)=>w.valores.como_jogar?"":"Explique como se joga, em poucas linhas."},
+    {id:"idade_recomendada",rotulo:"Idade recomendada",pergunta:"Qual é a idade recomendada para jogar?",tipo:"select",padrao:"Livre",opcoes:["Livre","10+","12+","14+","16+","18+"]},
+    {id:"controle",rotulo:"Controle",pergunta:"O jogo funciona só com toque, ou precisa de teclado?",tipo:"select",padrao:"Só toque",opcoes:["Só toque","Teclado e toque","Teclado"]},
+    {id:"jogadores",rotulo:"Jogadores",pergunta:"O jogo é para um jogador ou mais?",tipo:"select",padrao:"Só 1 jogador",opcoes:["Só 1 jogador","2 jogadores","Vários jogadores"]},
+    {id:"tem_som",rotulo:"Som",pergunta:"O jogo tem som?",tipo:"select",padrao:"Sim",opcoes:["Sim","Não"]},
+    {id:"funciona_offline",rotulo:"Funciona sem internet",pergunta:"O jogo funciona sem internet?",tipo:"select",padrao:"Não sei",opcoes:["Sim","Não","Não sei"]},
+    {id:"versao_jogo",rotulo:"Versão do jogo",pergunta:"Qual é a versão do jogo?",tipo:"texto",placeholder:"Ex.: 1.0",padrao:"1.0"},
+    {id:"arquivo",rotulo:"Arquivo do jogo",pergunta:"Qual é o arquivo do jogo?",tipo:"arquivos",obrigatorio:true,ajuda:"Só vale .html ou .zip, até 45 MB. A segunda opção abre o gerenciador de arquivos do celular.",validar:(w)=>{const a=w.arquivos.arquivo,b=w.arquivos.arquivo_gerenciador;if(!a&&!b)return "Escolha o arquivo do jogo (.html ou .zip), na primeira opção ou no gerenciador de arquivos.";for(const f of [a,b]){if(f){const nm=(f.name||"").toLowerCase();if(!nm.endsWith(".html")&&!nm.endsWith(".zip"))return "Só vale arquivo .html ou .zip.";}}return "";}},
+    {id:"icone",rotulo:"Ícone do jogo",pergunta:"Escolha o ícone do jogo.",tipo:"file",ajuda:"Aparece na vitrine e no detalhe do jogo. Até 2 MB.",validar:(w)=>{const f=w.arquivos.icone;return (f&&f.size>2*1024*1024)?"O ícone passa de 2 MB. Escolha uma imagem menor.":"";}},
+    {id:"banner",rotulo:"Banner do jogo",pergunta:"Escolha o banner do jogo.",tipo:"file",ajuda:"Aparece no topo da página do jogo. Até 2 MB.",validar:(w)=>{const f=w.arquivos.banner;return (f&&f.size>2*1024*1024)?"O banner passa de 2 MB. Escolha uma imagem menor.":"";}},
+    {id:"declaracao_direito",rotulo:"Declaração de direito",pergunta:"O jogo é seu?",tipo:"checkbox",texto:"Declaro que este jogo é meu, ou que eu tenho o direito de publicar ele, e que ele não copia o jogo de outra pessoa.",obrigatorio:true,validar:(w)=>w.valores.declaracao_direito?"":"Para publicar o jogo, marque a declaração de que o jogo é seu, ou que você tem o direito de publicar ele, e que ele não copia o jogo de outra pessoa."},
+    {id:"declaracao_conteudo",rotulo:"Declaração de conteúdo",pergunta:"O jogo é seguro para todo mundo?",tipo:"checkbox",texto:"Declaro que este jogo não tem conteúdo adulto, violento, ilegal, de ódio ou que engane o jogador.",obrigatorio:true,validar:(w)=>w.valores.declaracao_conteudo?"":"Para publicar o jogo, marque a declaração de que o jogo não tem conteúdo adulto, violento, ilegal, de ódio ou que engane o jogador."},
+    {id:"aceito_termos",rotulo:"Termos de Uso",pergunta:"Para publicar o jogo, leia e aceite os Termos de Uso e a Política de Privacidade.",tipo:"checkbox",textoHtml:TERMOS_HTML,obrigatorio:true,validar:(w)=>w.valores.aceito_termos?"":"Para publicar o jogo, marque que você leu e aceitou os Termos de Uso e a Política de Privacidade."}
+  ],
+  resumoTitulo:"Confira o jogo",
+  resumoTexto:"Veja se está tudo certo antes de publicar. Para mudar alguma coisa, toque em Voltar.",
+  botaoFinal:"Publicar jogo",
+  enviar:async(w)=>{
+    const v=w.valores;
+    const fd=new FormData();
+    fd.append("nome",v.nome||"");
+    fd.append("descricao",v.descricao||"");
+    fd.append("categoria",v.categoria||"Outros");
+    fd.append("como_jogar",v.como_jogar||"");
+    fd.append("idade_recomendada",v.idade_recomendada||"Livre");
+    fd.append("controle",v.controle||"Só toque");
+    fd.append("jogadores",v.jogadores||"Só 1 jogador");
+    fd.append("tem_som",v.tem_som||"Sim");
+    fd.append("funciona_offline",v.funciona_offline||"Não sei");
+    fd.append("versao_jogo",(v.versao_jogo||"").trim()||"1.0");
+    if(w.arquivos.arquivo)fd.append("arquivo",w.arquivos.arquivo);
+    if(w.arquivos.arquivo_gerenciador)fd.append("arquivo_gerenciador",w.arquivos.arquivo_gerenciador);
+    if(w.arquivos.icone)fd.append("icone",w.arquivos.icone);
+    if(w.arquivos.banner)fd.append("banner",w.arquivos.banner);
+    fd.append("declaracao_direito","on");
+    fd.append("declaracao_conteudo","on");
+    const r=await fetch("/api/jogos",{method:"POST",credentials:"same-origin",body:fd});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(d.erro||"Não deu para publicar.");
+    toast("Jogo enviado para revisão! Versão "+d.versao+". Ele aparece na loja depois que a dona aprovar.");
+    voltarParaEstudio();carregarLoja();
+  }
+};
+function iniciarWizardCriar(){wzCriar("criar",WZ_CRIAR);}
+function iniciarWizardJogo(){wzCriar("jogo",WZ_JOGO);}
 async function sair(){try{await api("/api/estudios/sair",{method:"POST",body:"{}"});}catch(e){} _estudio=null;document.getElementById("menu-dona").hidden=true;mostrarInicio();toast("Você saiu do estúdio.");}
 async function carregarEstudio(){
   const area=document.getElementById("estudio-area");
@@ -970,39 +1277,16 @@ async function carregarEstudio(){
 }
 function renderLogin(area){
   area.innerHTML=
-    '<h2>Meu estúdio</h2><p>Entre com o nome do estúdio e a senha para publicar jogos.</p>'
+    '<h2>Meu estúdio</h2><p>Entre com o nome do estúdio ou o e-mail e a senha para publicar jogos.</p>'
     +'<div class="erro" id="login-erro"></div>'
     +'<div class="ok-msg" id="login-ok"></div>'
-    +'<form id="form-entrar" novalidate><label>Nome do estúdio<input name="nome" required placeholder="Ex.: WX Games" autocomplete="organization"></label>'
+    +'<form id="form-entrar" novalidate><label>Nome do estúdio ou e-mail<input name="login" required placeholder="Ex.: WX Games ou voce@email.com" autocomplete="username"></label>'
     +'<label>Senha<input type="password" name="senha" autocomplete="current-password" required></label>'
     +'<label style="text-transform:none;letter-spacing:0;font-size:14px;font-weight:400;color:#d4d4d8"><input type="checkbox" id="aceito-termos-entrar" style="width:auto;margin:0 6px 0 0">Li e aceito os <a href="#" onclick="mostrarTermos();return false;">Termos de Uso</a> e a <a href="#" onclick="mostrarPrivacidade();return false;">Política de Privacidade</a>.</label>'
     +'<button class="btn azul grande" type="submit" id="btn-entrar">Entrar no estúdio</button></form>'
     +'<hr style="border:0;border-top:1px solid var(--line);margin:34px 0 16px">'
     +'<p style="margin:0"><button class="btn verde grande" type="button" onclick="mostrarCriar()">Crie seu estúdio agora</button></p>'
-    +'<div id="criar" hidden><div class="caixa-info"><b>O que é um estúdio?</b><br>Um estúdio é a sua conta de criador na WX STORE. É com ele que você publica jogos, vê quantas partidas os seus jogos fizeram e pede o saque da comissão. Os jogos continuam sendo seus: a loja não fica com o jogo de ninguém.</div>'
-    +'<form id="form-criar" novalidate>'
-    +'<label>Nome do estúdio<input name="nome" required placeholder="Ex.: WX Games" autocomplete="organization"></label>'
-    +'<p class="campo-ajuda">É o nome que aparece embaixo de cada jogo seu, como "por WX Games".</p>'
-    +'<label>E-mail<input type="email" name="email" required placeholder="voce@email.com" autocomplete="email"></label>'
-    +'<p class="campo-ajuda">É com este e-mail que você entra no estúdio. A gente não mostra o seu e-mail para os jogadores.</p>'
-    +'<label>Telefone / WhatsApp<input name="telefone" placeholder="(22) 99999-9999" autocomplete="tel"></label>'
-    +'<p class="campo-ajuda">Opcional. Serve para a loja falar com você sobre saques e jogos.</p>'
-    +'<label>Sobre o estúdio (opcional)<textarea name="sobre" rows="3" placeholder="Ex.: Fazemos jogos de corrida e aventura para celular."></textarea></label>'
-    +'<p class="campo-ajuda">Opcional. Conte em poucas linhas o que o seu estúdio faz.</p>'
-    +'<label>Que tipo de jogo você mais publica?<select name="tipo_jogo"><option value="">Escolha um tipo</option><option>Ação</option><option>Aventura</option><option>Puzzle</option><option>Corrida</option><option>Cartas</option><option>Outros</option></select></label>'
-    +'<label>Site ou rede social do estúdio (opcional)<input name="site_rede_social" placeholder="Ex.: https://seusite.com ou @seuestudio"></label>'
-    +'<p class="campo-ajuda">Opcional. Um link para os jogadores conhecerem o seu trabalho.</p>'
-    +'<label>Quantas pessoas tem na equipe do estúdio?<select name="equipe_tamanho" required><option value="">Escolha uma opção</option><option>Só eu</option><option>2 a 3 pessoas</option><option>4 a 10 pessoas</option><option>Mais de 10 pessoas</option></select></label>'
-    +'<label>Qual é a sua idade?<input type="number" name="idade" min="1" max="120" required placeholder="Ex.: 25"></label>'
-    +'<p class="campo-ajuda">Se você tem menos de 18 anos, um responsável maior de 18 anos precisa criar o estúdio por você.</p>'
-    +'<label>Qual é a sua experiência com jogos? (opcional)<textarea name="experiencia" rows="3" placeholder="Ex.: Já fiz 2 jogos para celular e publico jogos há 1 ano."></textarea></label>'
-    +'<p class="campo-ajuda">Opcional. Conte em poucas linhas a sua experiência com jogos.</p>'
-    +'<label>O estúdio tem marca registrada?<select name="marca_registrada" required><option value="">Escolha uma opção</option><option>Sim</option><option>Não</option><option>Em processo</option></select></label>'
-    +'<label>Senha (6 letras ou mais)<input type="password" name="senha" required placeholder="Crie uma senha forte" autocomplete="new-password"></label>'
-    +'<label>Confirmar a senha<input type="password" name="senha2" required placeholder="Digite a senha de novo" autocomplete="new-password"></label>'
-    +'<p class="campo-ajuda">Guarde a sua senha. A loja não mostra a senha de ninguém, nem para a dona.</p>'
-    +'<label style="text-transform:none;letter-spacing:0;font-size:14px;font-weight:400;color:#d4d4d8"><input type="checkbox" id="aceito-termos" style="width:auto;margin:0 6px 0 0">Li e aceito os <a href="#" onclick="mostrarTermos();return false;">Termos de Uso</a> e a <a href="#" onclick="mostrarPrivacidade();return false;">Política de Privacidade</a>.</label>'
-    +'<button class="btn verde grande" type="submit" id="btn-criar">Criar estúdio</button></form></div>';
+    +'<div id="criar" hidden><div id="wizard-criar"></div></div>';
   const erroEl=document.getElementById("login-erro");
   const okEl=document.getElementById("login-ok");
   function mostrarErro(msg){erroEl.textContent=msg;erroEl.classList.add("mostrar");okEl.classList.remove("mostrar");}
@@ -1010,50 +1294,24 @@ function renderLogin(area){
     ev.preventDefault();
     const btn=document.getElementById("btn-entrar");
     const f=new FormData(ev.target);
-    const nome=String(f.get("nome")||"").trim();
+    const login=String(f.get("login")||"").trim();
     const senha=String(f.get("senha")||"");
-    if(!nome||!senha){mostrarErro("Digite o nome do estúdio e a senha.");return;}
+    if(!login||!senha){mostrarErro("Digite o nome do estúdio ou o e-mail e a senha.");return;}
     if(!document.getElementById("aceito-termos-entrar")||!document.getElementById("aceito-termos-entrar").checked){mostrarErro("Para entrar no estúdio, marque que você leu e aceitou os Termos de Uso e a Política de Privacidade.");return;}
     btn.disabled=true;btn.textContent="Entrando…";erroEl.classList.remove("mostrar");
     try{
-      await api("/api/estudios/entrar",{method:"POST",body:JSON.stringify({nome,senha,aceito_termos:true,aceito_cookies:cookiesAceitos()})});
+      // Um campo só: se o que foi digitado tem @, é e-mail; se não tem, é nome.
+      await api("/api/estudios/entrar",{method:"POST",body:JSON.stringify({...(login.includes("@")?{email:login}:{nome:login}),senha,aceito_termos:true,aceito_cookies:cookiesAceitos()})});
       const conf=await api("/api/estudios/eu");
       if(!conf.estudio) throw new Error("Entrou, mas o celular não guardou o login. Ativa os cookies do navegador e tenta de novo.");
       okEl.textContent="Pronto: o login do seu estúdio fica salvo neste celular.";
       okEl.classList.add("mostrar");
       toast("Pronto: o login do seu estúdio fica salvo neste celular.");
       carregarEstudio();
-    }catch(err){mostrarErro(err.message||"Não deu para entrar. Confira o nome do estúdio e a senha.");}
+    }catch(err){mostrarErro(err.message||"Não deu para entrar. Confira o nome do estúdio ou o e-mail e a senha.");}
     finally{btn.disabled=false;btn.textContent="Entrar no estúdio";}
   });
-  document.getElementById("form-criar").addEventListener("submit",async(ev)=>{
-    ev.preventDefault();
-    const btn=document.getElementById("btn-criar");
-    const f=new FormData(ev.target);
-    const nome=String(f.get("nome")||"").trim();
-    const email=String(f.get("email")||"").trim();
-    const senha=String(f.get("senha")||"");
-    const senha2=String(f.get("senha2")||"");
-    if(!nome||!email.includes("@")||senha.length<6){mostrarErro("Preencha o nome, um e-mail válido e uma senha com 6 letras ou mais.");return;}
-    const equipe=String(f.get("equipe_tamanho")||"");
-    const idadeNum=parseInt(String(f.get("idade")||""),10);
-    const marca=String(f.get("marca_registrada")||"");
-    if(!equipe){mostrarErro("Diga quantas pessoas tem na equipe do estúdio.");return;}
-    if(!idadeNum||idadeNum<1||idadeNum>120){mostrarErro("Diga a sua idade.");return;}
-    if(idadeNum<18){mostrarErro("Se você tem menos de 18 anos, um responsável maior de 18 anos precisa criar o estúdio por você.");return;}
-    if(!marca){mostrarErro("Diga se o estúdio tem marca registrada.");return;}
-    if(senha!==senha2){mostrarErro("As duas senhas não são iguais. Digite a mesma senha nos dois campos.");return;}
-    if(!document.getElementById("aceito-termos")||!document.getElementById("aceito-termos").checked){mostrarErro("Para criar o estúdio, marque que você leu e aceitou os Termos de Uso e a Política de Privacidade.");return;}
-    btn.disabled=true;btn.textContent="Criando…";erroEl.classList.remove("mostrar");
-    try{
-      await api("/api/estudios",{method:"POST",body:JSON.stringify({nome,email,telefone:String(f.get("telefone")||""),senha,sobre:String(f.get("sobre")||""),tipo_jogo:String(f.get("tipo_jogo")||""),site_rede_social:String(f.get("site_rede_social")||""),equipe_tamanho:equipe,idade:idadeNum,experiencia:String(f.get("experiencia")||""),marca_registrada:marca,aceito_termos:true,aceito_cookies:cookiesAceitos()})});
-      const conf=await api("/api/estudios/eu");
-      if(!conf.estudio) throw new Error("Criou, mas o celular não guardou o login. Ativa os cookies do navegador e tenta entrar.");
-      toast("Pronto: o login do seu estúdio fica salvo neste celular.");
-      mostrarEstudio();
-    }catch(err){mostrarErro(err.message||"Não deu para criar o estúdio.");}
-    finally{btn.disabled=false;btn.textContent="Criar estúdio";}
-  });
+
 }
 async function renderPainel(area,estudio){
   const comissao=await api("/api/estudios/eu/comissao").catch(()=>null);
@@ -1081,6 +1339,7 @@ async function renderPainel(area,estudio){
     +'<div class="aba" id="aba-publicar"><h3 style="margin:16px 0 6px">Publicar jogo</h3>'
     +'<div class="aviso-banco"><b>Seu jogo vai para revisão antes de aparecer na loja.</b> Depois que você publicar, a dona olha o jogo e aprova ou recusa. Se recusar, ela escreve o motivo e você vê o motivo aqui, nos seus jogos.</div>'
     +'<div class="erro" id="jogo-erro"></div>'
+    +'<div id="wizard-jogo"></div>'
     +'<form id="form-jogo" enctype="multipart/form-data"><input type="hidden" name="jogo_id" id="jogo_id_editar" value="">'
     +'<label>Nome do jogo<input name="nome" id="jogo_nome" required></label>'
     +'<label>Descrição (obrigatória)<textarea name="descricao" id="jogo_desc" rows="3" required placeholder="Ex.: Um jogo de corrida maluca com carros 3D."></textarea></label>'
@@ -1193,11 +1452,14 @@ async function renderPainel(area,estudio){
       toast("O banner passa de 2 MB.");
       return;
     }
+    const btnEnviar=ev.target.querySelector('button[type="submit"]');
+    if(btnEnviar){btnEnviar.disabled=true;btnEnviar.textContent="Enviando…";}
     const r=await fetch("/api/jogos",{method:"POST",credentials:"same-origin",body:new FormData(ev.target)});
     const d=await r.json().catch(()=>({}));
     if(!r.ok&&erroEl){erroEl.textContent=d.erro||"Não deu para publicar.";erroEl.classList.add("mostrar");}
     toast(r.ok?("Jogo enviado para revisão! Versão "+d.versao+". Ele aparece na loja depois que a dona aprovar."):(d.erro||"Não deu para publicar."));
     if(r.ok){voltarParaEstudio();carregarLoja();}
+    else if(btnEnviar){btnEnviar.disabled=false;btnEnviar.textContent="Publicar jogo";}
   });
   const fs=document.getElementById("form-saque");
   if(fs) fs.addEventListener("submit",async(ev)=>{
@@ -1240,7 +1502,7 @@ function abrirOpcoesJogo(id,nome,desc,cat,status,revisao,motivo){
   document.body.appendChild(fundo);
 }
 async function editarJogo(id,nome,desc,cat){
-  mostrarPublicarJogo();
+  mostrarPublicarJogo(true); // atualizar: formulário inteiro de antes, sem wizard
   document.getElementById("jogo_id_editar").value=id;
   document.getElementById("jogo_nome").value=nome||"";
   document.getElementById("jogo_desc").value=desc||"";
@@ -1286,7 +1548,7 @@ async function carregarDona(){
     const rotRev=(j)=>j.revisao_status==="aprovado"?"Aprovado":(j.revisao_status==="recusado"?"Recusado":"Em revisão");
     area.innerHTML='<h3>Jogos em revisão ('+esperando.length+')</h3>'
     +'<p><small>Nenhum jogo vai para a vitrine sozinho. Aprova ou recusa aqui. Jogo recusado não aparece para ninguém, só para o estúdio dele, com o motivo.</small></p>'
-    +(esperando.length?esperando.map(j=>'<p><b>'+esc(j.nome)+'</b> · por '+esc(j.estudio)+' ('+esc(j.estudio_email||"")+') · '+esc(j.categoria||"Outros")+' · versão '+(j.versao_atual||1)+' · '+new Date(j.criado_em).toLocaleDateString("pt-BR")+'<br><small>'+esc(j.descricao||"")+'</small><br><button class="btn verde" onclick="aprovarJogo('+j.id+')">Aprovar</button> <button class="btn escuro" onclick="recusarJogo('+j.id+')">Recusar</button> <button class="btn escuro" onclick="location.href=\'/jogo?jogo='+j.id+'\'">Testar o jogo</button></p>').join(""):"<p>Nenhum jogo esperando revisão.</p>")
+    +(esperando.length?esperando.map(j=>'<p><b>'+esc(j.nome)+'</b> �� por '+esc(j.estudio)+' ('+esc(j.estudio_email||"")+') · '+esc(j.categoria||"Outros")+' · versão '+(j.versao_atual||1)+' · '+new Date(j.criado_em).toLocaleDateString("pt-BR")+'<br><small>'+esc(j.descricao||"")+'</small><br><button class="btn verde" onclick="aprovarJogo('+j.id+')">Aprovar</button> <button class="btn escuro" onclick="recusarJogo('+j.id+')">Recusar</button> <button class="btn escuro" onclick="location.href=\'/jogo?jogo='+j.id+'\'">Testar o jogo</button></p>').join(""):"<p>Nenhum jogo esperando revisão.</p>")
     +(decididos.length?'<h3>Já decididos</h3>'+decididos.map(j=>'<p>'+esc(j.nome)+' · por '+esc(j.estudio)+' · '+rotRev(j)+(j.revisao_status==="recusado"&&j.revisao_motivo?' · Motivo: '+esc(j.revisao_motivo):'')+'</p>').join(""):"")
     +'<h3>Estúdios ('+es.estudios.length+')</h3>'+es.estudios.map(e=>'<p>'+esc(e.nome)+' · '+esc(e.email)+' · '+(e.jogos||0)+' jogo(s) · desde '+new Date(e.criado_em).toLocaleDateString("pt-BR")+'</p>').join("")
     +'<h3>Saques</h3>'+((sq.saques||[]).length?sq.saques.map(s=>'<p>R$ '+(s.valor_centavos/100).toFixed(2).replace(".",",")+' · '+esc(s.estudio)+' · '+esc(s.status)+' · Pix '+esc(s.chave_pix)+'<br><button class="btn escuro" onclick="resolverSaque('+s.id+',\'aprovado\')">Aprovar</button> <button class="btn escuro" onclick="resolverSaque('+s.id+',\'pago\')">Marcar pago</button> <button class="btn escuro" onclick="resolverSaque('+s.id+',\'recusado\')">Recusar</button></p>').join(""):"<p>Nenhum saque pedido.</p>")
