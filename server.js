@@ -119,7 +119,6 @@ function cookieLogin(estudioId, aceitouCookies) {
 function aceitouCookiesNoPedido(req) {
   return req.body && (req.body.aceito_cookies === true || req.body.aceito_cookies === "true" || req.body.aceito_cookies === "on");
 }
-}
 async function estudioDaSessao(req) {
   const sessao = lerSessao(req);
   if (!sessao || !pool) return null;
