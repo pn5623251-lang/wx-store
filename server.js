@@ -45,19 +45,24 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\/$/, "");
 const DATABASE_URL = process.env.DATABASE_URL || "";
-const SESSION_SECRET = process.env.SESSION_SECRET || "mude-este-segredo";
+const SESSION_SECRET = process.env.SESSION_SECRET || "troque-esta-chave-secreta-no-render";
 const DONA_EMAIL = (process.env.DONA_EMAIL || "wxgames.oficial@gmail.com").toLowerCase();
 const SAQUE_MINIMO_CENTAVOS = parseInt(process.env.SAQUE_MINIMO_CENTAVOS || "2000", 10); // R$ 20,00
 const VALOR_PLAY_CENTAVOS = 0.5; // R$ 0,005 por play válido = R$ 5,00 a cada 1.000 plays
 const SEGUNDOS_MINIMOS_PLAY = 30;
 const MAX_ARQUIVO_BYTES = 45 * 1024 * 1024; // 45 MB
 
+// ------------------------------------------------------------
+// Banco de dados (Neon). Se não houver DATABASE_URL, o servidor
+// ainda liga e responde /saude, mas a API avisa que o banco
+// não está configurado. Assim dá para testar sem o banco.
+// ------------------------------------------------------------
 let pool = null;
 if (DATABASE_URL) {
   pool = new Pool({
     connectionString: DATABASE_URL,
-    ssl: { rejectUnauthorized: false },
-    max: 5,
+    ssl: { rejectUnauthorized: false }, // o Neon exige conexão segura
+    max: 5, // plano grátis: poucas conexões ao mesmo tempo
   });
   pool.on("error", (erro) => console.error("Erro no banco (conexão perdida):", erro.message));
 }
@@ -69,11 +74,19 @@ function bancoOuErro(res) {
   return pool;
 }
 
+// ------------------------------------------------------------
+// Sessão por cookie (mesmo padrão do servidor WXS).
+// O cookie guarda: id do estúdio + validade + assinatura.
+// A assinatura é feita com SESSION_SECRET, então ninguém consegue
+// inventar um cookie de outro estúdio. Nada de sessão fica
+// guardado no servidor: se o Render reiniciar, quem já entrou
+// continua entrando (o cookie continua válido até vencer).
+// ------------------------------------------------------------
 function assinar(texto) {
   return crypto.createHmac("sha256", SESSION_SECRET).update(texto).digest("hex");
 }
 function criarCookieSessao(estudioId) {
-  const expira = Date.now() + 90 * 24 * 60 * 60 * 1000;
+  const expira = Date.now() + 90 * 24 * 60 * 60 * 1000; // 90 dias, como no GameForge
   const dados = `${estudioId}.${expira}`;
   return `${dados}.${assinar(dados)}`;
 }
@@ -85,17 +98,21 @@ function lerSessao(req) {
   const partes = valor.split(".");
   if (partes.length !== 3) return null;
   const [estudioId, expira, assinatura] = partes;
-  if (assinar(`${estudioId}.${expira}`) !== assinatura) return null;
-  if (Date.now() > Number(expira)) return null;
+  if (assinar(`${estudioId}.${expira}`) !== assinatura) return null; // assinatura falsa
+  if (Date.now() > Number(expira)) return null; // vencido
   return { estudioId: Number(estudioId) };
 }
 function cookieSessao(valor, maxAgeSegundos) {
   const seguro = BASE_URL.startsWith("https://") ? "; Secure" : "";
   return `wxstore_sessao=${encodeURIComponent(valor)}; HttpOnly; Path=/; Max-Age=${maxAgeSegundos}; SameSite=Lax${seguro}`;
 }
+// Cookie de login: SÓ fica guardado no telefone se a pessoa aceitou
+// os cookies. Sem aceitar, o cookie é só da visita (sem prazo):
+// quando fechar o navegador, o login some e precisa entrar de novo.
+// A página também apaga o login ao abrir, quando os cookies estão recusados.
 function cookieLogin(estudioId, aceitouCookies) {
   const valor = criarCookieSessao(estudioId);
-  if (aceitouCookies) return cookieSessao(valor, 90 * 24 * 60 * 60);
+  if (aceitouCookies) return cookieSessao(valor, 90 * 24 * 60 * 60); // 90 dias guardado
   const seguro = BASE_URL.startsWith("https://") ? "; Secure" : "";
   return `wxstore_sessao=${encodeURIComponent(valor)}; HttpOnly; Path=/; SameSite=Lax${seguro}`;
 }
@@ -122,7 +139,10 @@ function exigirDona(req, res, next) {
   next();
 }
 
-const playsPorIp = new Map();
+// Anti-fraude simples, na memória: no máximo 20 plays por endereço
+// de internet por hora. (O limite forte está no banco: 1 play por
+// aparelho, por jogo, por dia.)
+const playsPorIp = new Map(); // ip -> [horários]
 function muitosPlaysDoMesmoIp(ip) {
   const agora = Date.now();
   const lista = (playsPorIp.get(ip) || []).filter((t) => agora - t < 60 * 60 * 1000);
@@ -135,20 +155,37 @@ function hashIp(req) {
   return crypto.createHash("sha256").update(ip).digest("hex").slice(0, 32);
 }
 
+// Upload do jogo: na memória, até 45 MB, só .html ou .zip.
+// Ícone e banner: imagem até 2 MB (o limite de 2 MB é conferido na rota).
+const MAX_IMAGEM_BYTES = 2 * 1024 * 1024; // 2 MB
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_ARQUIVO_BYTES },
   fileFilter: (req, arquivo, cb) => {
     const nome = (arquivo.originalname || "").toLowerCase();
+    if (arquivo.fieldname === "icone" || arquivo.fieldname === "banner") {
+      const okExt = nome.endsWith(".png") || nome.endsWith(".jpg") || nome.endsWith(".jpeg") || nome.endsWith(".gif") || nome.endsWith(".webp") || nome.endsWith(".svg");
+      if ((arquivo.mimetype || "").startsWith("image/") && okExt) return cb(null, true);
+      return cb(new Error("O ícone e o banner precisam ser imagem (PNG, JPG, GIF, WebP ou SVG)."));
+    }
     if (nome.endsWith(".html") || nome.endsWith(".zip")) return cb(null, true);
     cb(new Error("Só vale arquivo .html ou .zip."));
   },
 });
+const uploadJogo = upload.fields([
+  { name: "arquivo", maxCount: 1 },
+  { name: "arquivo_gerenciador", maxCount: 1 },
+  { name: "icone", maxCount: 1 },
+  { name: "banner", maxCount: 1 },
+]);
 
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, "public")));
 
+// ------------------------------------------------------------
+// /saude — o Render chama para saber se o servidor está vivo.
+// ------------------------------------------------------------
 app.get("/saude", async (req, res) => {
   let banco = "nao_configurado";
   if (pool) {
@@ -158,14 +195,30 @@ app.get("/saude", async (req, res) => {
   res.json({ ok: true, servico: "wx-store", banco, hora: new Date().toISOString() });
 });
 
+// ------------------------------------------------------------
+// Loja (páginas)
+// ------------------------------------------------------------
 app.get("/", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
+// Ver um jogo: /jogo?id=3  (o ?jogo=id também funciona)
 app.get("/jogo", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
+// Páginas separadas, cada uma com seu endereço direto:
+// /termos, /privacidade, /contato, /sobre e /cookies.
+// Todas abrem a mesma página da loja, que já abre direto na
+// página certa (veja o ?pagina= / endereço no index.html).
 app.get("/termos", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 app.get("/privacidade", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 app.get("/contato", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 app.get("/sobre", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 app.get("/cookies", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
+// Painel do desenvolvedor: /console abre a loja direto no estúdio.
+app.get("/console", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 
+// ------------------------------------------------------------
+// API — JOGOS (público: qualquer visitante)
+// ------------------------------------------------------------
+// Listar jogos no ar. ?categoria= filtra. ?busca= procura no nome.
+// REVISÃO: só aparece aqui jogo aprovado pela dona. Jogo em revisão
+// ou recusado não aparece na vitrine para ninguém.
 app.get("/api/jogos", async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   try {
@@ -186,6 +239,7 @@ app.get("/api/jogos", async (req, res) => {
   } catch (erro) { res.status(500).json({ erro: "Não deu para listar os jogos." }); }
 });
 
+// Ver um jogo (?jogo=id na página, ou /api/jogos/3 aqui).
 app.get("/api/jogos/:id", async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   try {
@@ -199,6 +253,8 @@ app.get("/api/jogos/:id", async (req, res) => {
       [req.params.id]);
     if (!r.rows[0]) return res.status(404).json({ erro: "Jogo não encontrado." });
     if (r.rows[0].status !== "no_ar" || r.rows[0].revisao_status !== "aprovado") {
+      // Jogo fora do ar, oculto, em revisão ou recusado: só o próprio
+      // estúdio ou a dona vê (o estúdio vê o motivo da recusa, se tiver).
       const estudio = await estudioDaSessao(req).catch(() => null);
       const podeVer = estudio && (estudio.id === r.rows[0].estudio_id || estudio.email.toLowerCase() === DONA_EMAIL);
       if (!podeVer) return res.status(404).json({ erro: "Jogo não encontrado." });
@@ -207,6 +263,10 @@ app.get("/api/jogos/:id", async (req, res) => {
   } catch (erro) { res.status(500).json({ erro: "Não deu para abrir o jogo." }); }
 });
 
+// Jogar: devolve o arquivo da versão atual do jogo (HTML direto,
+// ou o .zip para baixar). Só jogo no ar e aprovado.
+// Exceção: o próprio estúdio e a dona também conseguem jogar um jogo
+// em revisão, para testar antes de aprovar. Mais ninguém consegue.
 app.get("/api/jogos/:id/jogar", async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   try {
@@ -235,6 +295,7 @@ app.get("/api/jogos/:id/jogar", async (req, res) => {
   } catch (erro) { res.status(500).send("Não deu para abrir o jogo."); }
 });
 
+// Curtir (ou tirar a curtida). Precisa do código do aparelho.
 app.post("/api/jogos/:id/curtir", async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   const aparelho = String(req.body.aparelho || "").trim().slice(0, 128);
@@ -250,6 +311,10 @@ app.post("/api/jogos/:id/curtir", async (req, res) => {
   } catch (erro) { res.status(500).json({ erro: "Não deu para curtir agora." }); }
 });
 
+// Registrar play. SÓ VALE se segundos >= 30. O navegador do jogador
+// tem que mandar os segundos jogados de verdade (a página da loja faz isso
+// sozinha quando a pessoa joga). Anti-fraude: 1 play por aparelho, por
+// jogo, por dia; no máximo 20 plays por endereço de internet por hora.
 app.post("/api/jogos/:id/play", async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   const aparelho = String(req.body.aparelho || "").trim().slice(0, 128);
@@ -260,6 +325,8 @@ app.post("/api/jogos/:id/play", async (req, res) => {
   try {
     const jogo = await db.query("SELECT id, estudio_id FROM jogos WHERE id = $1 AND status = 'no_ar' AND revisao_status = 'aprovado'", [req.params.id]);
     if (!jogo.rows[0]) return res.status(404).json({ erro: "Jogo não encontrado ou fora do ar." });
+    // Guarda o play. Se o mesmo aparelho já jogou esse jogo hoje,
+    // o banco barra (UNIQUE) e a gente só avisa que já contou.
     const valido = segundos >= SEGUNDOS_MINIMOS_PLAY;
     const r = await db.query(
       `INSERT INTO plays (jogo_id, aparelho, segundos, valido, ip_hash)
@@ -268,6 +335,7 @@ app.post("/api/jogos/:id/play", async (req, res) => {
       [req.params.id, aparelho, segundos, valido, ipHash]);
     if (!r.rows[0]) return res.json({ contou: false, motivo: "Esse aparelho já contou um play neste jogo hoje." });
     if (!valido) return res.json({ contou: false, motivo: `Só conta depois de ${SEGUNDOS_MINIMOS_PLAY} segundos de jogo.` });
+    // Play válido: cria o lançamento da comissão (amadurecendo 7 dias).
     await db.query(
       `INSERT INTO comissao (estudio_id, jogo_id, play_id, valor_centavos, data_liberacao)
        VALUES ($1, $2, $3, $4, CURRENT_DATE + INTERVAL '7 days')`,
@@ -276,6 +344,9 @@ app.post("/api/jogos/:id/play", async (req, res) => {
   } catch (erro) { res.status(500).json({ erro: "Não deu para registrar o play." }); }
 });
 
+// ------------------------------------------------------------
+// API — ESTÚDIO (criar conta, entrar, sair, ver quem sou)
+// ------------------------------------------------------------
 app.post("/api/estudios", async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   const nome = String(req.body.nome || "").trim().slice(0, 100);
@@ -305,6 +376,7 @@ app.post("/api/estudios", async (req, res) => {
   if (!marcaRegistrada) {
     return res.status(400).json({ erro: "Diga se o estúdio tem marca registrada." });
   }
+  // Sem aceitar os Termos de Uso, não dá para criar o estúdio.
   if (!(req.body.aceito_termos === true || req.body.aceito_termos === "true" || req.body.aceito_termos === "on")) {
     return res.status(400).json({ erro: "Para criar o estúdio, marque que você leu e aceitou os Termos de Uso e a Política de Privacidade." });
   }
@@ -323,6 +395,9 @@ app.post("/api/estudios", async (req, res) => {
 
 app.post("/api/estudios/entrar", async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
+  // Entrada é com o NOME DO ESTÚDIO + senha. O e-mail continua
+  // valendo como alternativa (para quem já tem estúdio e lembra
+  // do e-mail), mas a tela só pede nome + senha.
   const nome = String(req.body.nome || "").trim();
   const email = String(req.body.email || "").trim().toLowerCase();
   const senha = String(req.body.senha || "");
@@ -342,6 +417,7 @@ app.post("/api/estudios/entrar", async (req, res) => {
     if (!estudio || !(await bcrypt.compare(senha, estudio.senha_hash))) {
       return res.status(401).json({ erro: "Nome do estúdio ou senha errados." });
     }
+    // Sem aceitar os Termos de Uso, não dá para entrar no estúdio.
     if (!(req.body.aceito_termos === true || req.body.aceito_termos === "true" || req.body.aceito_termos === "on")) {
       return res.status(400).json({ erro: "Para entrar no estúdio, marque que você leu e aceitou os Termos de Uso e a Política de Privacidade." });
     }
@@ -358,6 +434,8 @@ app.post("/api/estudios/sair", (req, res) => {
 
 app.get("/api/estudios/eu", exigirLogin, (req, res) => res.json({ estudio: req.estudio }));
 
+// Completar ou corrigir o cadastro do estúdio (Ajustes). Serve para
+// quem criou o estúdio antes das perguntas novas existirem.
 app.patch("/api/estudios/eu", exigirLogin, async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   const telefone = String(req.body.telefone || "").trim().slice(0, 30) || null;
@@ -387,6 +465,7 @@ app.patch("/api/estudios/eu", exigirLogin, async (req, res) => {
   } catch (erro) { res.status(500).json({ erro: "Não deu para salvar o cadastro." }); }
 });
 
+// Meus jogos (do estúdio logado), com plays e comissão resumida.
 app.get("/api/estudios/eu/jogos", exigirLogin, async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   try {
@@ -398,9 +477,12 @@ app.get("/api/estudios/eu/jogos", exigirLogin, async (req, res) => {
   } catch (erro) { res.status(500).json({ erro: "Não deu para listar seus jogos." }); }
 });
 
+// Minha comissão (do estúdio logado): quanto está amadurecendo,
+// quanto já está disponível e quanto já foi pago.
 app.get("/api/estudios/eu/comissao", exigirLogin, async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   try {
+    // Amadureceu? Quem completou 7 dias vira "disponivel" sozinho.
     await db.query("UPDATE comissao SET status = 'disponivel' WHERE estudio_id = $1 AND status = 'amadurecendo' AND data_liberacao <= CURRENT_DATE", [req.estudio.id]);
     const r = await db.query(
       `SELECT status, COUNT(*) AS quantidade, COALESCE(SUM(valor_centavos), 0) AS centavos
@@ -409,6 +491,7 @@ app.get("/api/estudios/eu/comissao", exigirLogin, async (req, res) => {
   } catch (erro) { res.status(500).json({ erro: "Não deu para ver sua comissão." }); }
 });
 
+// Pedir saque via Pix (só com saldo disponível acima do mínimo).
 app.post("/api/estudios/eu/saques", exigirLogin, async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   const valor = parseInt(req.body.valor_centavos || "0", 10);
@@ -425,6 +508,9 @@ app.post("/api/estudios/eu/saques", exigirLogin, async (req, res) => {
     if (Number(saldo.rows[0].total) < valor) {
       return res.status(400).json({ erro: "Seu saldo disponível é menor que esse valor." });
     }
+    // Trava o dinheiro: marca como "pago" só os lançamentos usados
+    // para cobrir o valor do saque, do mais antigo para o mais novo.
+    // O que sobrar continua "disponivel" para sacar depois.
     await db.query("BEGIN");
     const disponiveis = await db.query(
       `SELECT id, valor_centavos FROM comissao
@@ -452,7 +538,11 @@ app.post("/api/estudios/eu/saques", exigirLogin, async (req, res) => {
   }
 });
 
-app.post("/api/jogos", exigirLogin, upload.single("arquivo"), async (req, res) => {
+// ------------------------------------------------------------
+// API — PUBLICAR JOGO (estúdio logado; HTML ou .zip até 45 MB)
+// Cada publicação cria uma NOVA VERSÃO e guarda a antiga.
+// ------------------------------------------------------------
+app.post("/api/jogos", exigirLogin, uploadJogo, async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   try {
     const nome = String(req.body.nome || "").trim().slice(0, 120);
@@ -469,37 +559,58 @@ app.post("/api/jogos", exigirLogin, upload.single("arquivo"), async (req, res) =
       return res.status(403).json({ erro: "Para publicar um jogo, aceite os Termos de Uso e a Política de Privacidade. Saia do estúdio e entre de novo marcando a caixinha." });
     }
     if (!nome) return res.status(400).json({ erro: "O jogo precisa de um nome." });
+    if (!descricao && !req.body.jogo_id) return res.status(400).json({ erro: "Escreva uma descrição para o jogo. O Google AdSense exige descrição em cada jogo." });
     if (!comoJogar && !req.body.jogo_id) return res.status(400).json({ erro: "Explique como se joga, em poucas linhas." });
     if (String(req.body.declaracao_direito || "") !== "on" && String(req.body.declaracao_direito || "") !== "true") {
       return res.status(400).json({ erro: "Marque a declaração de que o jogo é seu ou que você tem o direito de publicar ele." });
     }
-    if (!req.file) return res.status(400).json({ erro: "Envie o arquivo do jogo (.html ou .zip)." });
-    const tipo = req.file.originalname.toLowerCase().endsWith(".zip") ? "zip" : "html";
+    if (String(req.body.declaracao_conteudo || "") !== "on" && String(req.body.declaracao_conteudo || "") !== "true") {
+      return res.status(400).json({ erro: "Marque a declaração de que o jogo não tem conteúdo adulto, violento, ilegal, de ódio ou que engane o jogador." });
+    }
+    const arquivoJogo = (req.files && req.files.arquivo && req.files.arquivo[0]) || (req.files && req.files.arquivo_gerenciador && req.files.arquivo_gerenciador[0]) || null;
+    if (!arquivoJogo) return res.status(400).json({ erro: "Envie o arquivo do jogo (.html ou .zip)." });
+    const tipo = arquivoJogo.originalname.toLowerCase().endsWith(".zip") ? "zip" : "html";
+    // Ícone e banner (opcionais, até 2 MB cada): viram data URL e ficam
+    // guardados nas colunas icone_url e banner_url da tabela jogos.
+    function dataUrlImagem(f) {
+      if (!f) return null;
+      if (f.size > MAX_IMAGEM_BYTES) return "grande";
+      return "data:" + (f.mimetype || "image/png") + ";base64," + f.buffer.toString("base64");
+    }
+    const iconeUrl = dataUrlImagem(req.files && req.files.icone && req.files.icone[0]);
+    if (iconeUrl === "grande") return res.status(400).json({ erro: "O ícone passa de 2 MB. Escolha uma imagem menor." });
+    const bannerUrl = dataUrlImagem(req.files && req.files.banner && req.files.banner[0]);
+    if (bannerUrl === "grande") return res.status(400).json({ erro: "O banner passa de 2 MB. Escolha uma imagem menor." });
     const jogoId = req.body.jogo_id ? Number(req.body.jogo_id) : null;
 
     await db.query("BEGIN");
     let id = jogoId;
     if (id) {
+      // Atualizar jogo que já é meu: só o próprio estúdio (ou a dona) pode.
+      // REVISÃO: atualizar também manda o jogo para revisão de novo.
+      // Ele some da vitrine até a dona aprovar a versão nova.
       const dono = await db.query("SELECT estudio_id FROM jogos WHERE id = $1", [id]);
       if (!dono.rows[0]) { await db.query("ROLLBACK"); return res.status(404).json({ erro: "Jogo não encontrado." }); }
       if (dono.rows[0].estudio_id !== req.estudio.id && req.estudio.email.toLowerCase() !== DONA_EMAIL) {
         await db.query("ROLLBACK"); return res.status(403).json({ erro: "Esse jogo não é do seu estúdio." });
       }
-      await db.query("UPDATE jogos SET nome = $1, descricao = $2, categoria = $3, como_jogar = CASE WHEN $4 = '' THEN como_jogar ELSE $4 END, idade_recomendada = $5, controle = $6, jogadores = $7, tem_som = $8, funciona_offline = $9, versao_jogo = $10, revisao_status = 'em_revisao', revisao_motivo = NULL, revisado_em = NULL, revisado_por = NULL, atualizado_em = now() WHERE id = $11",
-        [nome, descricao, categoria, comoJogar, idade, controle, jogadores, temSom, funcionaOffline, versaoJogo, id]);
+      await db.query("UPDATE jogos SET nome = $1, descricao = CASE WHEN $2 = '' THEN descricao ELSE $2 END, categoria = $3, como_jogar = CASE WHEN $4 = '' THEN como_jogar ELSE $4 END, idade_recomendada = $5, controle = $6, jogadores = $7, tem_som = $8, funciona_offline = $9, versao_jogo = $10, icone_url = CASE WHEN $11 = '' THEN icone_url ELSE $11 END, banner_url = CASE WHEN $12 = '' THEN banner_url ELSE $12 END, revisao_status = 'em_revisao', revisao_motivo = NULL, revisado_em = NULL, revisado_por = NULL, atualizado_em = now() WHERE id = $13",
+        [nome, descricao, categoria, comoJogar, idade, controle, jogadores, temSom, funcionaOffline, versaoJogo, iconeUrl || "", bannerUrl || "", id]);
     } else {
+      // REVISÃO: jogo novo nasce "em_revisao". Ele NÃO aparece na
+      // vitrine até a dona aprovar, mesmo com status 'no_ar'.
       const novo = await db.query(
-        "INSERT INTO jogos (estudio_id, nome, descricao, categoria, como_jogar, idade_recomendada, controle, jogadores, tem_som, funciona_offline, versao_jogo, revisao_status) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'em_revisao') RETURNING id",
-        [req.estudio.id, nome, descricao, categoria, comoJogar, idade, controle, jogadores, temSom, funcionaOffline, versaoJogo]);
+        "INSERT INTO jogos (estudio_id, nome, descricao, categoria, como_jogar, idade_recomendada, controle, jogadores, tem_som, funciona_offline, versao_jogo, icone_url, banner_url, revisao_status) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'em_revisao') RETURNING id",
+        [req.estudio.id, nome, descricao, categoria, comoJogar, idade, controle, jogadores, temSom, funcionaOffline, versaoJogo, iconeUrl, bannerUrl]);
       id = novo.rows[0].id;
     }
     const v = await db.query("SELECT COALESCE(MAX(numero), 0) + 1 AS proximo FROM versoes_jogo WHERE jogo_id = $1", [id]);
     await db.query(
       `INSERT INTO versoes_jogo (jogo_id, numero, tipo_arquivo, nome_arquivo, tamanho_bytes, conteudo_html, arquivo_zip)
        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [id, v.rows[0].proximo, tipo, req.file.originalname, req.file.size,
-       tipo === "html" ? req.file.buffer.toString("utf-8") : null,
-       tipo === "zip" ? req.file.buffer : null]);
+      [id, v.rows[0].proximo, tipo, arquivoJogo.originalname, arquivoJogo.size,
+       tipo === "html" ? arquivoJogo.buffer.toString("utf-8") : null,
+       tipo === "zip" ? arquivoJogo.buffer : null]);
     await db.query("COMMIT");
     res.status(201).json({ ok: true, jogo_id: id, versao: v.rows[0].proximo, revisao_status: "em_revisao", aviso: "Seu jogo foi enviado para revisão. Ele aparece na loja depois que a dona aprovar." });
   } catch (erro) {
@@ -509,11 +620,15 @@ app.post("/api/jogos", exigirLogin, upload.single("arquivo"), async (req, res) =
   }
 });
 
+// Erro do upload (arquivo grande demais ou tipo errado).
 app.use((erro, req, res, next) => {
   if (erro && erro.code === "LIMIT_FILE_SIZE") return res.status(413).json({ erro: "O arquivo passa de 45 MB." });
-  if (erro && /Só vale arquivo/.test(erro.message)) return res.status(400).json({ erro: erro.message });
+  if (erro && (/Só vale arquivo/.test(erro.message) || /precisam ser imagem/.test(erro.message))) return res.status(400).json({ erro: erro.message });
   next(erro);
 });
+
+// ------------------------------------------------------------
+// API — PAINEL DA DONA (só wxgames.oficial@gmail.com)
 // ------------------------------------------------------------
 app.get("/api/painel/estudios", exigirLogin, exigirDona, async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
@@ -536,6 +651,7 @@ app.get("/api/painel/saques", exigirLogin, exigirDona, async (req, res) => {
   } catch (erro) { res.status(500).json({ erro: "Não deu para listar os saques." }); }
 });
 
+// Dona muda o status de um saque (aprovado / pago / recusado).
 app.patch("/api/painel/saques/:id", exigirLogin, exigirDona, async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   const status = String(req.body.status || "");
@@ -547,6 +663,11 @@ app.patch("/api/painel/saques/:id", exigirLogin, exigirDona, async (req, res) =>
   } catch (erro) { res.status(500).json({ erro: "Não deu para atualizar o saque." }); }
 });
 
+// ------------------------------------------------------------
+// REVISÃO DE JOGOS — só a dona aprova ou recusa.
+// ------------------------------------------------------------
+// Lista para a dona: primeiro os jogos esperando revisão, depois
+// os já decididos (aprovados e recusados), do mais novo ao mais velho.
 app.get("/api/painel/revisao", exigirLogin, exigirDona, async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   try {
@@ -562,6 +683,8 @@ app.get("/api/painel/revisao", exigirLogin, exigirDona, async (req, res) => {
   } catch (erro) { res.status(500).json({ erro: "Não deu para listar os jogos em revisão." }); }
 });
 
+// Dona aprova ou recusa um jogo. Recusar exige motivo: o estúdio vê
+// o motivo na tela dele. Aprovar coloca o jogo no ar na hora.
 app.patch("/api/painel/jogos/:id/revisao", exigirLogin, exigirDona, async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   const decisao = String(req.body.decisao || "");
@@ -581,6 +704,11 @@ app.patch("/api/painel/jogos/:id/revisao", exigirLogin, exigirDona, async (req, 
   } catch (erro) { res.status(500).json({ erro: "Não deu para decidir a revisão." }); }
 });
 
+// Dona esconde, tira do ar ou apaga qualquer jogo.
+// ATENÇÃO: colocar um jogo "no_ar" aqui NÃO burla a revisão:
+// a vitrine só mostra jogos com revisao_status = 'aprovado'.
+// Para um jogo em revisão ou recusado aparecer, a dona tem que
+// aprovar na revisão (rota acima).
 app.patch("/api/painel/jogos/:id", exigirLogin, exigirDona, async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   const status = String(req.body.status || "");
@@ -599,6 +727,10 @@ app.delete("/api/painel/jogos/:id", exigirLogin, exigirDona, async (req, res) =>
   } catch (erro) { res.status(500).json({ erro: "Não deu para apagar o jogo." }); }
 });
 
+// ------------------------------------------------------------
+// Liga o servidor.
+// ------------------------------------------------------------
 app.listen(PORT, () => {
   console.log(`WX STORE no ar na porta ${PORT}. Banco configurado: ${Boolean(DATABASE_URL)}`);
 });
+
