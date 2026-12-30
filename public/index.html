@@ -10,6 +10,7 @@
 <link rel="icon" type="image/svg+xml" href="/icone.svg">
 <link rel="apple-touch-icon" href="/icone-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
+<!-- Google AdSense: o código do AdSense entra aqui (dentro do <head>) SÓ depois que o Google aprovar a loja. Não colar nada aqui antes disso. Anúncios continuam desligados (ADS_ATIVOS = false). O arquivo /ads.txt já existe; troque o ID de exemplo pelo seu ID de editor de verdade depois que criar a conta no AdSense. -->
 <style>
 :root{color-scheme:dark;--bg:#1b1d22;--card:#262a33;--card2:#2e333d;--card3:#1a1c20;--txt:#f4f4f5;--mut:#a8aeb9;--line:rgba(255,255,255,.09);--green:#22c55e;--greenD:#16a34a}
 *{box-sizing:border-box}
@@ -294,6 +295,26 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
 .wz-linha{display:flex;justify-content:space-between;gap:12px;padding:9px 2px;border-bottom:1px solid rgba(255,255,255,.09);font-size:14px;line-height:1.4}
 .wz-linha span{color:#a8aeb9;flex:none}
 .wz-linha b{color:#fff;text-align:right;word-break:break-word;font-weight:600}
+/* Esqueleto de carregamento: barras cinzas que pulsam enquanto o servidor acorda */
+.esq{height:16px;border-radius:8px;background:#2e333d;margin:8px 0;animation:esq-pulso 1.4s ease-in-out infinite}
+.esq-texto{color:var(--mut);font-size:14px;margin:6px 0 0}
+@keyframes esq-pulso{0%,100%{opacity:.45}50%{opacity:1}}
+.carrega-erro{background:#2a1414;border:1px solid #7a2b2b;border-radius:16px;padding:16px;margin:12px 0}
+.carrega-erro p{margin:0 0 12px;color:#ffd7d7;font-weight:600}
+.revisao-card{background:#1a1c20;border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:14px;margin:10px 0}
+.revisao-card .botoes{margin-top:10px}
+/* Aviso de decisão da revisão no painel do estúdio + destaque no jogo decidido */
+.aviso-decisao{background:#12281a;border:1px solid #22c55e;border-radius:16px;padding:14px;margin:10px 0}
+.aviso-decisao.recusado{background:#2a1414;border-color:#7a2b2b}
+.aviso-decisao p{margin:0 0 4px}
+.aviso-decisao small{color:var(--mut)}
+.jogo.decidido-novo .capa{box-shadow:0 0 0 3px rgba(34,197,94,.9)}
+.wz-selo{display:inline-block;background:#22c55e;color:#fff;font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;border-radius:999px;padding:6px 12px;margin-bottom:10px}
+/* Criar estúdio mais caprichado: barra maior, contagem mais legível, cartão com mais sombra, resumo com mais respiro */
+#view-criar-estudio .wz-card{box-shadow:0 10px 30px rgba(0,0,0,.35)}
+#view-criar-estudio .wz-barra{height:14px}
+#view-criar-estudio .wz-contagem{font-size:14px;color:#d4d4d8}
+#view-criar-estudio .wz-linha{padding:11px 2px}
 /* ===== Versão de computador (desktop) — só vale em tela grande; o celular não muda nada ===== */
 @media(min-width:768px){
   main,footer{max-width:960px;padding:16px 20px 32px}
@@ -337,6 +358,7 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
   .ranking h3{font-size:15px}
   .rank b{font-size:14px}
   .lancamento{padding:14px 16px}
+}
   .btn{padding:11px 18px;font-size:14px}
   .botoes .btn{flex:0 1 auto;padding:12px 22px}
   #ordenar-btn{padding:12px 16px}
@@ -415,6 +437,7 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
     <div class="botoes">
       <button class="btn verde" onclick="jogarAleatorio()">Jogar um aleatório</button>
       <button class="btn azul" onclick="atualizarLoja()">Atualizar</button>
+      <button class="btn escuro" onclick="mostrarEstudio()">Publicar jogo</button>
     </div>
     <div id="lista" class="grid"><p>Carregando jogos…</p></div>
   </section>
@@ -528,7 +551,7 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
       <p>Um estúdio é a conta de quem publica jogos. Ele tem um nome, um e-mail, um telefone e uma senha. Os jogos publicados continuam sendo do estúdio que publicou. A loja não fica com o jogo de ninguém e não pode vender o jogo de um estúdio. Sem aceitar os Termos de Uso, não dá para criar estúdio, entrar no estúdio nem publicar jogo.</p>
       <h3>3. Publicar jogos</h3>
       <p>Para publicar, o estúdio envia um arquivo .html ou .zip de até 45 MB. Cada publicação cria uma versão nova e guarda a versão antiga. O jogo precisa ser do estúdio, ou o estúdio precisa ter o direito de publicar. Não pode publicar jogo copiado de outra pessoa, jogo com vírus, jogo com conteúdo de ódio, jogo com conteúdo adulto ou jogo que engane o jogador. Ao publicar, o estúdio marca a declaração de que o jogo é dele, ou que ele tem o direito de publicar, e que o jogo não copia o jogo de outra pessoa. O estúdio também marca que o jogo não tem conteúdo adulto, violento, ilegal, de ódio ou que engane o jogador. Sem marcar essas declarações, o jogo não é publicado.</p>
-      <p><b>Revisão antes de aparecer na loja:</b> nenhum jogo vai para a vitrine automaticamente. Todo jogo publicado fica "Em revisão" até a dona aprovar. A dona pode aprovar ou recusar; se recusar, ela escreve o motivo, e o estúdio vê o motivo na tela dele. Jogo recusado não aparece para ninguém, só para o próprio estúdio. Atualizar um jogo já aprovado também manda ele para revisão de novo.</p>
+      <p><b>Revisão antes de aparecer na loja:</b> nenhum jogo vai para a vitrine automaticamente. Todo jogo publicado fica "Em revisão" até a dona aprovar. A dona pode aprovar ou recusar; se recusar, ela escreve o motivo, e o estúdio vê o motivo na tela dele. Jogo recusado não aparece para ninguém, só para o próprio estúdio. Atualizar um jogo já aprovado também manda ele para revisão de novo. A revisão leva no mínimo 6 horas. Quando a dona decidir, o estúdio fica sabendo aqui no painel dele, em "Seus jogos" — não mandamos e-mail nem mensagem fora da loja.</p>
       <p>A dona da loja pode ocultar ou remover qualquer jogo que quebre estas regras, sem aviso prévio, e pode fechar um estúdio que insistir nisso.</p>
       <h3>4. Jogar</h3>
       <p>Os jogos abrem no navegador, sem baixar nada. O jogador não precisa de conta. O play só conta para a comissão depois de 30 segundos de jogo de verdade.</p>
@@ -662,6 +685,7 @@ function carregarPreferencias(){
 }
 const params=new URLSearchParams(location.search);
 const jogoId=params.get("jogo")||params.get("id");
+let jogarAuto=params.get("jogar")==="1";
 let toastTimer=null;
 function toast(t){
   const el=document.getElementById("toast");
@@ -677,12 +701,29 @@ function somBotao(){try{ctxSom=ctxSom||new (window.AudioContext||window.webkitAu
 document.addEventListener("click",function(ev){if(ev.target.closest("button,a,.linha,.rank,.lancamento,.jogo"))somBotao();});
 const MUSE_LINK="https://muse.ai/s/gameforge-xgxq6xnljx0pxeja/e84VOEfKHPXZn4Y6eQC6YygyCK-uvKl-K9j9UMum7jE";
 const linkJogo=(id)=>"https://wxstore.online/?jogo="+id;
+const linkConvite=(id)=>"https://wxstore.online/?jogo="+id+"&jogar=1";
+async function convidar(id,nome){
+  const link=linkConvite(id);
+  const texto='Joga "'+nome+'" na WX STORE: '+link+' — e publica o seu jogo também, de graça!';
+  try{
+    if(navigator.share){await navigator.share({title:"WX STORE — "+nome,text:texto,url:link});return;}
+    throw new Error("sem share");
+  }catch(e){try{await navigator.clipboard.writeText(texto);toast("Link de convite copiado!");}catch(_){toast(texto);}}
+}
 let jogos=[],curtidosSo=false,bannerIdx=0,bannerTimer=null,_estudio=undefined,categoriaFiltro="",buscaTexto="";
 async function api(caminho,opcoes){
-  const r=await fetch(caminho,{credentials:"same-origin",headers:{"Content-Type":"application/json"},...(opcoes||{})});
-  const dados=await r.json().catch(()=>({}));
-  if(!r.ok) throw new Error(dados.erro||"Deu um erro. Tente de novo.");
-  return dados;
+  const ctrl=new AbortController();
+  const tempo=setTimeout(()=>ctrl.abort(),20000);
+  try{
+    const r=await fetch(caminho,{credentials:"same-origin",headers:{"Content-Type":"application/json"},...(opcoes||{}),signal:ctrl.signal});
+    const dados=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(dados.erro||"Deu um erro. Tente de novo.");
+    return dados;
+  }catch(e){
+    if(e&&e.name==="AbortError") throw new Error("O servidor estava dormindo e demorou para acordar. Tenta de novo.");
+    if(e instanceof TypeError) throw new Error("Sem conexão ou o servidor demorou. Tenta de novo.");
+    throw e;
+  }finally{clearTimeout(tempo);}
 }
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function semAcento(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();}
@@ -727,7 +768,7 @@ function mostrarContato(){marcarNav("nav-menu");mostrarView("view-contato");irPa
 function mostrarPrivacidade(){marcarNav("nav-menu");mostrarView("view-privacidade");irParaPagina("/privacidade");}
 function mostrarPoliticaCookies(){marcarNav("nav-menu");mostrarView("view-cookies");irParaPagina("/cookies");}
 function abrirPaginaPeloEndereco(){
-  const porCaminho={termos:mostrarTermos,privacidade:mostrarPrivacidade,contato:mostrarContato,sobre:mostrarSobre,cookies:mostrarPoliticaCookies,console:mostrarEstudio};
+  const porCaminho={termos:mostrarTermos,privacidade:mostrarPrivacidade,contato:mostrarContato,sobre:mostrarSobre,cookies:mostrarPoliticaCookies,console:mostrarEstudio,revisao:mostrarRevisao};
   const caminho=location.pathname.replace(/^\/+/,"").replace(/\/$/,"");
   const porParametro=params.get("pagina");
   const pagina=porCaminho[caminho]||porCaminho[porParametro];
@@ -735,6 +776,7 @@ function abrirPaginaPeloEndereco(){
   return false;
 }
 function mostrarEstudio(){marcarNav("nav-menu");mostrarView("view-estudio");carregarEstudio();}
+function mostrarRevisao(){irParaPagina("/revisao");window._irParaRevisao=true;mostrarEstudio();}
 function mostrarMenu(){fecharBusca();marcarNav("nav-menu");mostrarView("view-menu");}
 function fecharBusca(){const a=document.getElementById("busca-area");a.classList.remove("aberto");document.getElementById("nav-buscar").classList.remove("ativo");}
 function alternarBusca(){
@@ -797,6 +839,7 @@ function mostrarBanner(){
     +'<div class="acoes"><button class="btn verde" onclick="event.stopPropagation();jogarDireto('+j.id+')">Jogar</button><button class="btn" style="background:rgba(0,0,0,.45);color:#fff;border:1px solid rgba(255,255,255,.45)" onclick="event.stopPropagation();location.href=\'/jogo?jogo='+j.id+'\'">Detalhes</button></div>'
     +'</div>'+(j.icone_url?'<img class="capa" src="'+esc(j.icone_url)+'" alt="">':'')+'</div>'
     +'<div class="pontos">'+destaques.map((_,i)=>'<button class="'+(i===bannerIdx%destaques.length?'ativo':'')+'" onclick="bannerIdx='+i+';mostrarBanner()"></button>').join("")+'</div>';
+}
   const bel=document.getElementById("banner-el");
   let x0=null;
   bel.addEventListener("touchstart",e=>{x0=e.touches[0].clientX;},{passive:true});
@@ -850,16 +893,24 @@ function aplicarFiltros(){
   const rot={novos:"Jogos novos",curtidos:"Mais curtidos",jogados:"Mais jogados"}[ordem]||"Jogos novos";
   const el=document.getElementById("lista");
   document.getElementById("para-voce-sub").textContent=rot+" · "+lista.length+" jogo(s) · grátis, direto no navegador";
+  if(!jogos.length){el.innerHTML='<div class="vazio"><b style="color:#fff">Ainda não tem jogo no ar.</b><br>Seja o primeiro a publicar o seu jogo, de graça.<br><br><button class="btn verde grande" onclick="mostrarEstudio()">Publicar um jogo</button></div>';return;}
   el.innerHTML=lista.length?lista.map(cardJogo).join(""):'<div class="vazio">Nenhum jogo achado.</div>';
 }
 function jogarDireto(id){location.href="/jogo?jogo="+id;}
 function jogarAleatorio(){if(!jogos.length){toast("Ainda não tem jogo no ar.");return;}const j=jogos[Math.floor(Math.random()*jogos.length)];location.href="/jogo?jogo="+j.id;}
 async function carregarLoja(){
-  try{
-    const dados=await api("/api/jogos");
-    jogos=dados.jogos||[];
-    mostrarBanner();mostrarRanking();mostrarLancamento();aplicarFiltros();
-  }catch(e){document.getElementById("lista").innerHTML='<div class="vazio">Não deu para carregar os jogos. O banco pode não estar ligado ainda.</div>';}
+  for(let tentativa=0;tentativa<2;tentativa++){
+    try{
+      if(!jogos.length)document.getElementById("lista").innerHTML='<div class="esq" style="height:120px"></div><div class="esq" style="height:120px"></div><div class="esq" style="height:120px"></div><p class="esq-texto">Carregando os jogos…</p>';
+      const dados=await api("/api/jogos");
+      jogos=dados.jogos||[];
+      mostrarBanner();mostrarRanking();mostrarLancamento();aplicarFiltros();
+      return;
+    }catch(e){
+      if(tentativa===0){await new Promise(res=>setTimeout(res,2000));continue;}
+      document.getElementById("lista").innerHTML='<div class="vazio">Não deu para carregar os jogos. O servidor pode estar acordando.<br><br><button class="btn verde" onclick="carregarLoja()">Tentar de novo</button></div>';
+    }
+  }
 }
 async function carregarDetalhe(){
   mostrarView("view-detalhe");
@@ -872,6 +923,7 @@ async function carregarDetalhe(){
       '<div class="detalhe-topo"><div class="menu3"><button onclick="document.getElementById(\'menu-jogo\').hidden=!document.getElementById(\'menu-jogo\').hidden">···</button>'
       +'<div class="lista" id="menu-jogo" hidden>'
       +'<button onclick="compartilhar('+jogo.id+',\''+esc(jogo.nome).replace(/'/g,"")+'\')">Compartilhar</button>'
+      +'<button onclick="convidar('+jogo.id+',\''+esc(jogo.nome).replace(/'/g,"")+'\')">Convidar</button>'
       +'<button onclick="denunciarJogo('+jogo.id+',\''+esc(jogo.nome).replace(/'/g,"")+'\')">Denunciar</button>'
       +(ehDona?'<button onclick="ocultarJogo('+jogo.id+')">Ocultar da vitrine</button><button onclick="removerJogo('+jogo.id+')">Remover jogo</button>':'')
       +'</div></div></div>'
@@ -886,12 +938,14 @@ async function carregarDetalhe(){
       +'<div class="linha-botoes">'
       +'<button class="btn '+(curtiu?"verde":"escuro")+'" onclick="curtir('+jogo.id+')">Curtir ('+(jogo.curtidas||0)+')</button>'
       +'<button class="btn roxo" onclick="compartilhar('+jogo.id+',\''+esc(jogo.nome).replace(/'/g,"")+'\')">Compartilhar</button>'
+      +'<button class="btn verde" onclick="convidar('+jogo.id+',\''+esc(jogo.nome).replace(/'/g,"")+'\')">Convidar</button>'
       +'</div>'
       +'<h3>Sobre o jogo</h3><p>'+esc(jogo.descricao||"")+'</p>'
       +(jogo.como_jogar?'<h3>Como se joga</h3><p>'+esc(jogo.como_jogar)+'</p>':'')
       +'<p style="color:var(--mut)"><small>Idade recomendada: '+esc(jogo.idade_recomendada||"Livre")+' · Controle: '+esc(jogo.controle||"Só toque")+' · Jogadores: '+esc(jogo.jogadores||"Só 1 jogador")+' · Som: '+esc(jogo.tem_som||"Sim")+' · Funciona sem internet: '+esc(jogo.funciona_offline||"Não sei")+' · Versão: '+esc(jogo.versao_jogo||"1.0")+'</small></p>';
     const outros=jogos.filter(j=>j.id!==jogo.id).sort((a,b)=>((a.categoria===jogo.categoria)?0:1)-((b.categoria===jogo.categoria)?0:1)).slice(0,12);
     document.getElementById("outros").innerHTML=outros.length?outros.map(cardJogo).join(""):"<p>Sem outros jogos por enquanto.</p>";
+    if(jogarAuto){jogarAuto=false;jogar(jogo.id);}
   }catch(e){document.getElementById("detalhe-conteudo").innerHTML="<p>Jogo não encontrado ou fora do ar.</p>";}
 }
 async function curtir(id){
@@ -900,8 +954,8 @@ async function curtir(id){
     toast(r.curtido?"Você curtiu o jogo!":"Curtida retirada.");carregarDetalhe();carregarLoja();
   }catch(e){toast(e.message);}
 }
-async function ocultarJogo(id){try{await api("/api/painel/jogos/"+id,{method:"PATCH",body:JSON.stringify({status:"oculto"})});toast("Jogo oculto da vitrine.");mostrarInicio();carregarLoja();}catch(e){toast(e.message);}}
-async function mostrarJogo(id){try{await api("/api/painel/jogos/"+id,{method:"PATCH",body:JSON.stringify({status:"no_ar"})});toast("Jogo de volta no ar.");carregarEstudio();carregarLoja();}catch(e){toast(e.message);}}
+async function ocultarJogo(id){try{await api("/api/painel/jogos/"+id,{method:"PATCH",body:JSON.stringify({status:"oculto"}})});toast("Jogo oculto da vitrine.");mostrarInicio();carregarLoja();}catch(e){toast(e.message);}}
+async function mostrarJogo(id){try{await api("/api/painel/jogos/"+id,{method:"PATCH",body:JSON.stringify({status:"no_ar"}})});toast("Jogo de volta no ar.");carregarEstudio();carregarLoja();}catch(e){toast(e.message);}}
 async function removerJogo(id){if(!confirm("Apagar esse jogo de vez?"))return;try{const r=await fetch("/api/painel/jogos/"+id,{method:"DELETE",credentials:"same-origin"});if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.erro||"Não deu para apagar.");}toast("Jogo apagado.");mostrarInicio();carregarLoja();}catch(e){toast(e.message);}}
 // Anúncios: DESLIGADO por enquanto (ADS_ATIVOS = false).
 // A regra já está nos Termos de Uso: quando um estúdio publica um jogo,
@@ -983,6 +1037,24 @@ function rotuloRevisao(j){
   if(r==="aprovado") return "Aprovado";
   if(r==="recusado") return "Recusado";
   return "Em revisão";
+}
+function dataDecisao(iso){try{return new Date(iso).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});}catch(e){return "";}}
+// Último estado de revisão visto por jogo, guardado no celular.
+// Só guarda se a pessoa aceitou os cookies; sem aceitar, não guarda nada.
+function revisaoVista(){if(!cookiesAceitos())return {};try{return JSON.parse(localStorage.getItem("wxstore_revisao_visto")||"{}");}catch(e){return {};}}
+function guardarRevisaoVista(estados){if(!cookiesAceitos())return;try{localStorage.setItem("wxstore_revisao_visto",JSON.stringify(estados));}catch(e){}}
+// Jogos decididos (aprovado/recusado) que o estúdio ainda não viu.
+// Sem cookies aceitos, mostra sempre, porque nada fica guardado.
+function avisosDecisao(lista){
+  const vistos=revisaoVista();
+  return lista.filter(j=>(j.revisao_status==="aprovado"||j.revisao_status==="recusado")&&j.revisado_em&&vistos[j.id]!==j.revisao_status);
+}
+function htmlAvisosDecisao(novos){
+  return novos.map(j=>{
+    const quando=dataDecisao(j.revisado_em);
+    if(j.revisao_status==="aprovado")return '<div class="aviso-decisao"><p><b>Seu jogo '+esc(j.nome)+' foi aprovado!</b> Já está na vitrine.</p>'+(quando?'<small>Decidido em '+quando+'.</small>':'')+'</div>';
+    return '<div class="aviso-decisao recusado"><p><b>Seu jogo '+esc(j.nome)+' foi recusado.</b></p>'+(j.revisao_motivo?'<p>Motivo: '+esc(j.revisao_motivo)+'</p>':'')+(quando?'<small>Decidido em '+quando+'.</small>':'')+'</div>';
+  }).join("");
 }
 function abaEstudio(nome,btn){
   document.querySelectorAll("#estudio-area .abas button").forEach(b=>b.classList.remove("ativo"));
@@ -1181,7 +1253,7 @@ async function wzEnviar(id){
 // Criar estúdio: 13 perguntas, na mesma ordem do formulário de antes.
 const WZ_CRIAR={
   el:"wizard-criar",
-  intro:{titulo:"Criar estúdio",texto:"<b>O que é um estúdio?</b><br>Um estúdio é a sua conta de criador na WX STORE. É com ele que você publica jogos, vê quantas partidas os seus jogos fizeram e pede o saque da comissão. Os jogos continuam sendo seus: a loja não fica com o jogo de ninguém."},
+  intro:{titulo:"Criar estúdio",texto:"<span class=\"wz-selo\">13 perguntas · 2 minutinhos · grátis</span><b>Crie o seu estúdio e publique jogos de graça.</b><br>Um estúdio é a sua conta de criador na WX STORE. É com ele que você publica jogos, vê quantas partidas os seus jogos fizeram e pede o saque da comissão. Os jogos continuam sendo seus: a loja não fica com o jogo de ninguém."},
   passos:[
     {id:"nome",rotulo:"Nome do estúdio",pergunta:"Qual é o nome do seu estúdio?",tipo:"texto",placeholder:"Ex.: WX Games",obrigatorio:true,ajuda:"É o nome que aparece embaixo de cada jogo seu, como \"por WX Games\".",validar:(w)=>w.valores.nome?"":"Escreva o nome do estúdio."},
     {id:"email",rotulo:"E-mail",pergunta:"Qual é o e-mail do estúdio?",tipo:"email",placeholder:"voce@email.com",obrigatorio:true,ajuda:"É com este e-mail que você entra no estúdio. A gente não mostra o seu e-mail para os jogadores.",validar:(w)=>(w.valores.email||"").includes("@")?"":"Escreva um e-mail válido, com @."},
@@ -1214,7 +1286,7 @@ const WZ_CRIAR={
 // (escolher o arquivo ou pelo gerenciador de arquivos): vale uma das duas.
 const WZ_JOGO={
   el:"wizard-jogo",
-  intro:{titulo:"Publicar jogo",texto:"<b>Seu jogo vai para revisão antes de aparecer na loja.</b><br>Depois que você publicar, a dona olha o jogo e aprova ou recusa. Se recusar, ela escreve o motivo e você vê o motivo aqui, nos seus jogos."},
+  intro:{titulo:"Publicar jogo",texto:"<b>Seu jogo vai para revisão antes de aparecer na loja.</b><br>Depois que você publicar, a dona olha o jogo e aprova ou recusa. Se recusar, ela escreve o motivo e você vê o motivo aqui, nos seus jogos.<br>A aprovação leva no mínimo 6 horas. A gente avisa aqui no seu painel quando decidir."},
   passos:[
     {id:"nome",rotulo:"Nome do jogo",pergunta:"Qual é o nome do jogo?",tipo:"texto",placeholder:"Ex.: Garrafa Flip 3D",obrigatorio:true,validar:(w)=>w.valores.nome?"":"Escreva o nome do jogo."},
     {id:"descricao",rotulo:"Descrição",pergunta:"Descreva o seu jogo.",tipo:"textarea",placeholder:"Ex.: Um jogo de corrida maluca com carros 3D.",obrigatorio:true,ajuda:"Obrigatória. O Google AdSense exige uma descrição em cada jogo.",validar:(w)=>w.valores.descricao?"":"Escreva uma descrição para o jogo. O Google AdSense exige descrição em cada jogo."},
@@ -1267,12 +1339,25 @@ function iniciarWizardJogo(){wzCriar("jogo",WZ_JOGO);}
 async function sair(){try{await api("/api/estudios/sair",{method:"POST",body:"{}"});}catch(e){} _estudio=null;document.getElementById("menu-dona").hidden=true;mostrarInicio();toast("Você saiu do estúdio.");}
 async function carregarEstudio(){
   const area=document.getElementById("estudio-area");
-  area.innerHTML="<p>Carregando…</p>";
+  area.innerHTML='<div class="esq" style="height:26px;width:55%"></div><div class="esq" style="height:16px"></div><div class="esq" style="height:16px;width:80%"></div><p class="esq-texto">Abrindo o painel…</p>';
   let estudio=null;
-  try{const r=await api("/api/estudios/eu");estudio=r.estudio;}catch(e){estudio=null;}
+  let erroMsg="";
+  for(let tentativa=0;tentativa<2;tentativa++){
+    try{const r=await api("/api/estudios/eu");estudio=r.estudio;erroMsg="";break;}
+    catch(e){
+      erroMsg=(e&&e.message)||"Não deu para abrir o painel.";
+      // 401 não é falha do servidor: é só que a pessoa ainda não entrou no estúdio.
+      if(erroMsg.indexOf("Você precisa entrar no seu estúdio primeiro.")!==-1){estudio=null;erroMsg="";break;}
+      if(tentativa===0)await new Promise(res=>setTimeout(res,1500));
+    }
+  }
   _estudio=estudio;
   if(estudio&&estudio.email.toLowerCase()==="wxgames.oficial@gmail.com")document.getElementById("menu-dona").hidden=false;
-  if(!estudio){renderLogin(area);return;}
+  if(!estudio){
+    if(erroMsg){area.innerHTML='<div class="carrega-erro"><p>'+esc(erroMsg)+'</p><button class="btn verde grande" onclick="carregarEstudio()">Tentar de novo</button></div>';return;}
+    window._irParaRevisao=false;
+    renderLogin(area);return;
+  }
   renderPainel(area,estudio);
 }
 function renderLogin(area){
@@ -1313,17 +1398,53 @@ function renderLogin(area){
   });
 
 }
-async function renderPainel(area,estudio){
-  const comissao=await api("/api/estudios/eu/comissao").catch(()=>null);
-  const meus=await api("/api/estudios/eu/jogos").catch(()=>({jogos:[]}));
-  const pega=(st)=>comissao?(comissao.resumo.find(r=>r.status===st)||{centavos:0}).centavos:0;
-  const disp=pega("disponivel"),mat=pega("amadurecendo"),rev=pega("em_revisao"),pago=pega("pago");
+function reais(c){return (Number(c)/100).toFixed(2).replace(".",",");}
+// Lista de "Seus jogos" do painel: o mesmo HTML de sempre, para a lista
+// poder ser preenchida depois que os jogos carregarem.
+function htmlMeusJogos(lista,destaques){
+  return (lista.length?'<div class="grid-meus">'+lista.map(j=>'<div class="jogo'+(destaques&&destaques.has(j.id)?' decidido-novo':'')+'" onclick="abrirOpcoesJogo('+j.id+',\''+esc(j.nome).replace(/'/g,"")+'\',\''+esc(j.descricao||"").replace(/'/g,"")+'\',\''+esc(j.categoria||"Outros")+'\',\''+esc(j.status||"no_ar")+'\',\''+revisaoDe(j)+'\',\''+esc(j.revisao_motivo||"").replace(/'/g,"")+'\')"><div class="capa">'+capaLetra(j)+'</div><h3>'+esc(j.nome)+'</h3><p>'+(j.plays||0)+' partidas'+(j.curtidas?' · ♥ '+j.curtidas:'')+' · '+rotuloRevisao(j)+'</p>'+(revisaoDe(j)==="recusado"&&j.revisao_motivo?'<p>Motivo: '+esc(j.revisao_motivo)+'</p>':'')+(revisaoDe(j)==="em_revisao"?'<p>Esperando a dona aprovar.</p>':'')+'</div>').join("")+'</div>':"<p>Nenhum jogo ainda. Toca em Publicar pra mandar o primeiro.</p>");
+}
+async function carregarJogosPainel(){
+  const area=document.getElementById("meus-jogos-area");
+  try{
+    const meus=await api("/api/estudios/eu/jogos");
+    const lista=meus.jogos||[];
+    const novos=avisosDecisao(lista);
+    const destaques=new Set(novos.map(j=>j.id));
+    if(area)area.innerHTML=(novos.length?htmlAvisosDecisao(novos):"")+htmlMeusJogos(lista,destaques);
+    const vistos=revisaoVista();lista.forEach(j=>{if(j.revisao_status)vistos[j.id]=j.revisao_status;});guardarRevisaoVista(vistos);
+    const btn=document.getElementById("aba-jogos-btn");
+    if(btn)btn.textContent="Jogos ("+lista.length+")";
+    const tit=document.getElementById("meus-jogos-titulo");
+    if(tit)tit.textContent="Seus jogos ("+lista.length+")";
+    const np=document.getElementById("num-partidas");if(np)np.textContent=lista.reduce((s,j)=>s+Number(j.plays||0),0);
+    const nc=document.getElementById("num-curtidas");if(nc)nc.textContent=lista.reduce((s,j)=>s+Number(j.curtidas||0),0);
+    const nj=document.getElementById("num-jogos");if(nj)nj.textContent=lista.length;
+  }catch(e){
+    if(area)area.innerHTML='<div class="carrega-erro"><p>Não deu para carregar.</p><button class="btn escuro" onclick="carregarJogosPainel()">Tentar de novo</button></div>';
+  }
+}
+async function carregarComissaoPainel(){
+  try{
+    const comissao=await api("/api/estudios/eu/comissao");
+    const pega=(st)=>comissao?(comissao.resumo.find(r=>r.status===st)||{centavos:0}).centavos:0;
+    const disp=pega("disponivel"),mat=pega("amadurecendo"),rev=pega("em_revisao"),pago=pega("pago");
+    const porId=(id,txt)=>{const el=document.getElementById(id);if(el)el.textContent=txt;};
+    porId("comissao-disp",reais(disp));porId("comissao-disp-tab",reais(disp));
+    porId("comissao-mat",reais(mat));porId("comissao-mat-tab",reais(mat));
+    porId("comissao-rev",reais(rev));porId("comissao-pago",reais(pago));
+    porId("num-comissao",reais(disp));
+    const err=document.getElementById("comissao-erro");if(err)err.hidden=true;
+  }catch(e){
+    const err=document.getElementById("comissao-erro");if(err)err.hidden=false;
+  }
+}
+function renderPainel(area,estudio){
   const ehDona=estudio.email.toLowerCase()==="wxgames.oficial@gmail.com";
-  const reais=(c)=>(Number(c)/100).toFixed(2).replace(".",",");
   area.innerHTML=
     '<div class="pilula abas">'
     +'<button onclick="mostrarPublicarJogo()">Publicar</button>'
-    +'<button class="ativo" onclick="abaEstudio(\'jogos\',this)">Jogos ('+meus.jogos.length+')</button>'
+    +'<button class="ativo" id="aba-jogos-btn" onclick="abaEstudio(\'jogos\',this)">Jogos (…)</button>'
     +'<button onclick="abaEstudio(\'numeros\',this)">Números</button>'
     +'<button onclick="abaEstudio(\'comissao\',this)">Comissão</button>'
     +'<button onclick="abaEstudio(\'ajustes\',this)">Ajustes</button>'
@@ -1334,10 +1455,10 @@ async function renderPainel(area,estudio){
     +'<div class="acoes-estudio">'
     +'<button onclick="mostrarInicio()">Voltar pra loja</button>'
     +'<button onclick="sair()">Sair do estúdio</button></div>'
-    +'<div class="comissao-linha"><div class="comissao-box"><div class="rotulo">COMISSÃO</div><div class="valor">R$ '+reais(disp)+' <span style="font-size:14px;font-weight:600;color:var(--mut)">pra sacar</span></div><div class="mat">R$ '+reais(mat)+' maturando</div></div>'
+    +'<div class="comissao-linha"><div class="comissao-box"><div class="rotulo">COMISSÃO</div><div class="valor">R$ <span id="comissao-disp">…</span> <span style="font-size:14px;font-weight:600;color:var(--mut)">pra sacar</span></div><div class="mat">R$ <span id="comissao-mat">…</span> maturando</div></div>'
     +'<button class="btn-publicar" onclick="mostrarPublicarJogo()">Publicar jogo<small>HTML ou .zip, grátis</small></button></div>'
     +'<div class="aba" id="aba-publicar"><h3 style="margin:16px 0 6px">Publicar jogo</h3>'
-    +'<div class="aviso-banco"><b>Seu jogo vai para revisão antes de aparecer na loja.</b> Depois que você publicar, a dona olha o jogo e aprova ou recusa. Se recusar, ela escreve o motivo e você vê o motivo aqui, nos seus jogos.</div>'
+    +'<div class="aviso-banco"><b>Seu jogo vai para revisão antes de aparecer na loja.</b> Depois que você publicar, a dona olha o jogo e aprova ou recusa. Se recusar, ela escreve o motivo e você vê o motivo aqui, nos seus jogos. A aprovação leva no mínimo 6 horas. A gente avisa aqui no seu painel quando decidir.</div>'
     +'<div class="erro" id="jogo-erro"></div>'
     +'<div id="wizard-jogo"></div>'
     +'<form id="form-jogo" enctype="multipart/form-data"><input type="hidden" name="jogo_id" id="jogo_id_editar" value="">'
@@ -1365,17 +1486,18 @@ async function renderPainel(area,estudio){
     +'<label style="text-transform:none;letter-spacing:0;font-size:14px;font-weight:400;color:#d4d4d8"><input type="checkbox" id="aceito-termos-jogo" style="width:auto;margin:0 6px 0 0">Li e aceito os <a href="#" onclick="mostrarTermos();return false;">Termos de Uso</a> e a <a href="#" onclick="mostrarPrivacidade();return false;">Política de Privacidade</a>.</label>'
     +'<p><small>Se não mandar ícone, aparece a primeira letra do nome do jogo. Pra atualizar um jogo já publicado, escolhe o arquivo novo na aba Jogos, em Atualizar jogo — cada publicação cria uma versão nova e guarda a antiga.</small></p>'
     +'<button class="btn verde grande" type="submit">Publicar jogo</button></form></div>'
-    +'<div class="aba ativo" id="aba-jogos"><div class="meus-topo" style="margin-top:16px"><h3>Seus jogos ('+meus.jogos.length+')</h3><button class="pilula-ordem" onclick="ordenarMeusJogos(this)">Mais jogados ⌄</button></div>'
+    +'<div class="aba ativo" id="aba-jogos"><div class="meus-topo" style="margin-top:16px"><h3 id="meus-jogos-titulo">Seus jogos (…)</h3><button class="pilula-ordem" onclick="ordenarMeusJogos(this)">Mais jogados ⌄</button></div>'
     +'<p class="dica">Toca num jogo: as opções dele sobem na tela, sem rolar.</p>'
-    +(meus.jogos.length?'<div class="grid-meus">'+meus.jogos.map(j=>'<div class="jogo" onclick="abrirOpcoesJogo('+j.id+',\''+esc(j.nome).replace(/'/g,"")+'\',\''+esc(j.descricao||"").replace(/'/g,"")+'\',\''+esc(j.categoria||"Outros")+'\',\''+esc(j.status||"no_ar")+'\',\''+revisaoDe(j)+'\',\''+esc(j.revisao_motivo||"").replace(/'/g,"")+'\')"><div class="capa">'+capaLetra(j)+'</div><h3>'+esc(j.nome)+'</h3><p>'+(j.plays||0)+' partidas'+(j.curtidas?' · ♥ '+j.curtidas:'')+' · '+rotuloRevisao(j)+'</p>'+(revisaoDe(j)==="recusado"&&j.revisao_motivo?'<p>Motivo: '+esc(j.revisao_motivo)+'</p>':'')+(revisaoDe(j)==="em_revisao"?'<p>Esperando a dona aprovar.</p>':'')+'</div>').join("")+'</div>':"<p>Nenhum jogo ainda. Toca em Publicar pra mandar o primeiro.</p>")
+    +'<div id="meus-jogos-area"><div class="esq" style="height:92px"></div><div class="esq" style="height:92px"></div><p class="esq-texto">Carregando seus jogos…</p></div>'
     +'</div>'
     +'<div class="aba" id="aba-numeros"><h3 style="margin:16px 0 6px">Números</h3>'
-    +'<p>Partidas contadas: '+meus.jogos.reduce((s,j)=>s+Number(j.plays||0),0)+'</p>'
-    +'<p>Curtidas: '+meus.jogos.reduce((s,j)=>s+Number(j.curtidas||0),0)+'</p>'
-    +'<p>Jogos publicados: '+meus.jogos.length+'</p>'
-    +'<p>Saldo de comissão: R$ '+reais(disp)+'</p></div>'
+    +'<p>Partidas contadas: <span id="num-partidas">…</span></p>'
+    +'<p>Curtidas: <span id="num-curtidas">…</span></p>'
+    +'<p>Jogos publicados: <span id="num-jogos">…</span></p>'
+    +'<p>Saldo de comissão: R$ <span id="num-comissao">…</span></p></div>'
     +'<div class="aba" id="aba-comissao"><h3 style="margin:16px 0 6px">Comissão</h3>'
-    +'<div class="comissao-tabela"><p><span>Disponível pra sacar</span><b>R$ '+reais(disp)+'</b></p><p><span>Maturando (7 dias)</span><b>R$ '+reais(mat)+'</b></p><p><span>Em revisão</span><b>R$ '+reais(rev)+'</b></p><p><span>Já recebido</span><b>R$ '+reais(pago)+'</b></p></div>'
+    +'<div class="comissao-tabela"><p><span>Disponível pra sacar</span><b>R$ <span id="comissao-disp-tab">…</span></b></p><p><span>Maturando (7 dias)</span><b>R$ <span id="comissao-mat-tab">…</span></b></p><p><span>Em revisão</span><b>R$ <span id="comissao-rev">…</span></b></p><p><span>Já recebido</span><b>R$ <span id="comissao-pago">…</span></b></p></div>'
+    +'<p id="comissao-erro" hidden>Não deu para carregar a comissão. <button class="btn escuro" onclick="carregarComissaoPainel()">Tentar de novo</button></p>'
     +'<p><small>R$ 5,00 a cada 1.000 plays válidos. Partida só conta após 30 s de jogo de verdade. Saque mínimo R$ 20,00. A comissão fica 7 dias maturando e a dona revisa antes de pagar. Jogar o próprio jogo logado não conta comissão.</small></p>'
     +'<form id="form-saque"><label>Valor do saque em R$ (mínimo R$ 20)<input name="valor_reais" type="number" min="20" step="0.01" required></label>'
     +'<label>Chave Pix<input name="chave_pix" required></label>'
@@ -1475,8 +1597,18 @@ async function renderPainel(area,estudio){
     try{await api("/api/estudios/eu",{method:"PATCH",body:JSON.stringify(dados)});toast("Cadastro salvo!");carregarEstudio();}
     catch(err){toast(err.message);}
   });
+  carregarComissaoPainel();
+  carregarJogosPainel();
   if(ehDona) carregarDona();
   window._abrirDona=()=>{abaEstudio("dona",null);carregarDona();};
+  if(window._irParaRevisao){
+    window._irParaRevisao=false;
+    if(ehDona){
+      let btnDona=null;
+      document.querySelectorAll("#estudio-area .abas button").forEach(b=>{if(b.textContent.indexOf("Painel da dona")!==-1)btnDona=b;});
+      abaEstudio("dona",btnDona);carregarDona();
+    }
+  }
 }
 function abrirOpcoesJogo(id,nome,desc,cat,status,revisao,motivo){
   const fundo=document.createElement("div");
@@ -1494,6 +1626,7 @@ function abrirOpcoesJogo(id,nome,desc,cat,status,revisao,motivo){
     +'<button class="btn escuro" onclick="document.getElementById(\'folha-opcoes\').remove();location.href=\'/jogo?jogo='+id+'\'">Ver detalhes</button>'
     +'<button class="btn escuro" onclick="compartilhar('+id+',\''+esc(nome).replace(/'/g,"")+'\')">Compartilhar</button>':'')
     +'<button class="btn escuro" onclick="document.getElementById(\'folha-opcoes\').remove();editarJogo('+id+',\''+esc(nome).replace(/'/g,"")+'\',\''+esc(desc).replace(/'/g,"")+'\',\''+esc(cat)+'\')">Atualizar jogo</button>'
+    +'<button class="btn verde" onclick="convidar('+id+',\''+esc(nome).replace(/'/g,"")+'\')">Convidar</button>'
     +'<button class="btn escuro" onclick="window.open(\'/api/jogos/'+id+'/jogar\',\'_blank\')">Baixar HTML do jogo</button>'
     +(ehDona&&rev==="em_revisao"?'<button class="btn verde" onclick="document.getElementById(\'folha-opcoes\').remove();aprovarJogo('+id+')">Aprovar jogo</button><button class="btn escuro" onclick="document.getElementById(\'folha-opcoes\').remove();recusarJogo('+id+')">Recusar jogo</button>':'')
     +(ehDona&&rev==="aprovado"?(status==="no_ar"?'<button class="btn escuro" onclick="document.getElementById(\'folha-opcoes\').remove();ocultarJogo('+id+')">Ocultar da vitrine</button>':'<button class="btn escuro" onclick="document.getElementById(\'folha-opcoes\').remove();mostrarJogo('+id+')">Voltar pro ar</button>'):'')
@@ -1539,6 +1672,7 @@ function denunciarJogo(id,nome){
 async function carregarDona(){
   const area=document.getElementById("dona-area");
   if(!area) return;
+  area.innerHTML='<div class="esq" style="height:22px;width:60%"></div><div class="esq" style="height:92px"></div><div class="esq" style="height:92px"></div><p class="esq-texto">Abrindo o painel da dona…</p>';
   try{
     const es=await api("/api/painel/estudios");
     const sq=await api("/api/painel/saques").catch(()=>({saques:[]}));
@@ -1548,12 +1682,12 @@ async function carregarDona(){
     const rotRev=(j)=>j.revisao_status==="aprovado"?"Aprovado":(j.revisao_status==="recusado"?"Recusado":"Em revisão");
     area.innerHTML='<h3>Jogos em revisão ('+esperando.length+')</h3>'
     +'<p><small>Nenhum jogo vai para a vitrine sozinho. Aprova ou recusa aqui. Jogo recusado não aparece para ninguém, só para o estúdio dele, com o motivo.</small></p>'
-    +(esperando.length?esperando.map(j=>'<p><b>'+esc(j.nome)+'</b> �� por '+esc(j.estudio)+' ('+esc(j.estudio_email||"")+') · '+esc(j.categoria||"Outros")+' · versão '+(j.versao_atual||1)+' · '+new Date(j.criado_em).toLocaleDateString("pt-BR")+'<br><small>'+esc(j.descricao||"")+'</small><br><button class="btn verde" onclick="aprovarJogo('+j.id+')">Aprovar</button> <button class="btn escuro" onclick="recusarJogo('+j.id+')">Recusar</button> <button class="btn escuro" onclick="location.href=\'/jogo?jogo='+j.id+'\'">Testar o jogo</button></p>').join(""):"<p>Nenhum jogo esperando revisão.</p>")
+    +(esperando.length?esperando.map(j=>'<div class="revisao-card"><b>'+esc(j.nome)+'</b> · por '+esc(j.estudio)+' ('+esc(j.estudio_email||"")+') · '+esc(j.categoria||"Outros")+' · versão '+(j.versao_atual||1)+' · '+new Date(j.criado_em).toLocaleDateString("pt-BR")+'<br><small>'+esc(j.descricao||"")+'</small><div class="botoes"><button class="btn verde grande" onclick="aprovarJogo('+j.id+')">Aprovar</button><button class="btn escuro grande" onclick="recusarJogo('+j.id+')">Recusar</button><button class="btn escuro" onclick="location.href=\'/jogo?jogo='+j.id+'\'">Testar o jogo</button></div></div>').join(""):"<p>Nenhum jogo esperando revisão.</p>")
     +(decididos.length?'<h3>Já decididos</h3>'+decididos.map(j=>'<p>'+esc(j.nome)+' · por '+esc(j.estudio)+' · '+rotRev(j)+(j.revisao_status==="recusado"&&j.revisao_motivo?' · Motivo: '+esc(j.revisao_motivo):'')+'</p>').join(""):"")
     +'<h3>Estúdios ('+es.estudios.length+')</h3>'+es.estudios.map(e=>'<p>'+esc(e.nome)+' · '+esc(e.email)+' · '+(e.jogos||0)+' jogo(s) · desde '+new Date(e.criado_em).toLocaleDateString("pt-BR")+'</p>').join("")
     +'<h3>Saques</h3>'+((sq.saques||[]).length?sq.saques.map(s=>'<p>R$ '+(s.valor_centavos/100).toFixed(2).replace(".",",")+' · '+esc(s.estudio)+' · '+esc(s.status)+' · Pix '+esc(s.chave_pix)+'<br><button class="btn escuro" onclick="resolverSaque('+s.id+',\'aprovado\')">Aprovar</button> <button class="btn escuro" onclick="resolverSaque('+s.id+',\'pago\')">Marcar pago</button> <button class="btn escuro" onclick="resolverSaque('+s.id+',\'recusado\')">Recusar</button></p>').join(""):"<p>Nenhum saque pedido.</p>")
     +'<h3>Todos os jogos</h3><p><small>Na vitrine, toca num jogo: no menu de três pontinhos a dona pode ocultar ou remover qualquer jogo.</small></p>';
-  }catch(e){area.innerHTML="<p>Não deu para carregar o painel da dona.</p>";}
+  }catch(e){area.innerHTML='<div class="carrega-erro"><p>'+esc(e.message||"Não deu para carregar o painel da dona.")+'</p><button class="btn verde grande" onclick="carregarDona()">Tentar de novo</button></div>';}
 }
 async function aprovarJogo(id){
   if(!confirm("Aprovar este jogo? Ele aparece na vitrine na hora."))return;
