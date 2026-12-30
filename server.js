@@ -37,6 +37,7 @@
 const crypto = require("node:crypto");
 const express = require("express");
 const path = require("node:path");
+const AdmZip = require("adm-zip");
 const bcrypt = require("bcryptjs");
 const multer = require("multer");
 const { Pool } = require("pg");
@@ -44,8 +45,8 @@ const { Pool } = require("pg");
 const app = express();
 const PORT = process.env.PORT || 3000;
 const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\/$/, "");
-const DATABASE_URL = process.env.DATABASE_URL || "";
-const SESSION_SECRET = process.env.SESSION_SECRET || "mude-este-segredo-no-render";
+const DATABASE_URL=<redacted>
+const SESSION_SECRET=<redacted>
 const DONA_EMAIL = (process.env.DONA_EMAIL || "wxgames.oficial@gmail.com").toLowerCase();
 const SAQUE_MINIMO_CENTAVOS = parseInt(process.env.SAQUE_MINIMO_CENTAVOS || "2000", 10); // R$ 20,00
 const VALOR_PLAY_CENTAVOS = 0.5; // R$ 0,005 por play válido = R$ 5,00 a cada 1.000 plays
@@ -155,6 +156,84 @@ function hashIp(req) {
   return crypto.createHash("sha256").update(ip).digest("hex").slice(0, 32);
 }
 
+// ------------------------------------------------------------
+// Jogo duplicado: a mesma pessoa publicou o mesmo jogo mais de
+// uma vez e cada envio virou uma linha na tabela jogos. Nas
+// listas que jogador ou estúdio vê, mostramos UMA só unidade por
+// jogo (não apagamos nada do banco; só agrupamos na hora de listar).
+// Grupo = mesmo estúdio + mesmo nome normalizado (minúsculo, sem
+// espaços no começo/fim e sem espaços duplos no meio). Os plays e
+// as curtidas do grupo são somados na unidade mostrada.
+// Escolha da unidade: de preferência a aprovada (revisao_status =
+// 'aprovado' e status = 'no_ar'). Na vitrine, o desempate é por
+// mais plays, depois a mais recente. No painel do estúdio, se não
+// houver aprovada, fica a em revisão mais recente (para a dona ver
+// que o jogo está esperando revisão, e não sumir da lista).
+// A lista de revisão da dona (/api/painel/revisao) NÃO usa isso:
+// lá cada envio aparece separado, para aprovar/recusar um por um.
+// ------------------------------------------------------------
+function normalizarNomeJogo(nome) {
+  return String(nome || "").toLowerCase().trim().replace(/\s+/g, " ");
+}
+function agruparJogosDuplicados(linhas, modo) {
+  const grupos = new Map(); // chave "estudio_id::nome normalizado" -> linhas
+  for (const linha of linhas) {
+    const chave = `${linha.estudio_id}::${normalizarNomeJogo(linha.nome)}`;
+    if (!grupos.has(chave)) grupos.set(chave, []);
+    grupos.get(chave).push(linha);
+  }
+  const unidades = [];
+  for (const grupo of grupos.values()) {
+    let totalPlays = 0;
+    let totalCurtidas = 0;
+    for (const l of grupo) {
+      totalPlays += Number(l.plays) || 0;
+      totalCurtidas += Number(l.curtidas) || 0;
+    }
+    // Prioridade da unidade: aprovada primeiro; depois em revisão;
+    // por último o resto (recusado, fora do ar). Na vitrine todas
+    // as linhas já são aprovadas, então a prioridade é igual para todas.
+    const prioridade = (l) => {
+      if (modo === "vitrine") return 0;
+      if (l.revisao_status === "aprovado" && l.status === "no_ar") return 0;
+      if (l.revisao_status === "em_revisao") return 1;
+      return 2;
+    };
+    const maisRecentePrimeiro = (a, b) => new Date(b.criado_em) - new Date(a.criado_em);
+    const ordenado = [...grupo].sort((a, b) => {
+      const pa = prioridade(a), pb = prioridade(b);
+      if (pa !== pb) return pa - pb;
+      // No painel do estúdio, entre as em revisão (ou recusadas) vale
+      // a mais recente; na vitrine, entre as aprovadas vale mais plays.
+      if (modo === "estudio" && pa !== 0) return maisRecentePrimeiro(a, b);
+      const playsA = Number(a.plays) || 0, playsB = Number(b.plays) || 0;
+      if (playsB !== playsA) return playsB - playsA;
+      return maisRecentePrimeiro(a, b);
+    });
+    const escolhida = { ...ordenado[0], plays: totalPlays, curtidas: totalCurtidas };
+    unidades.push(escolhida);
+  }
+  unidades.sort((a, b) => new Date(b.criado_em) - new Date(a.criado_em));
+  return unidades;
+}
+
+// Extrai o index.html de dentro de um .zip guardado no banco.
+// Procura primeiro na raiz do zip; se não estiver na raiz, procura
+// em qualquer subpasta (primeiro index.html encontrado). Devolve o
+// texto do HTML, ou null se o .zip não tiver index.html nenhum.
+// Se o .zip estiver inválido ou corrompido, joga erro (quem chama
+// responde 500 em português simples).
+function extrairIndexDoZip(bufferZip) {
+  const zip = new AdmZip(bufferZip);
+  const entradas = zip.getEntries();
+  let entrada = entradas.find((e) => !e.isDirectory && e.entryName === "index.html");
+  if (!entrada) {
+    entrada = entradas.find((e) => !e.isDirectory && /(^|\/)index\.html$/i.test(e.entryName));
+  }
+  if (!entrada) return null;
+  return zip.readAsText(entrada);
+}
+
 // Upload do jogo: na memória, até 45 MB, só .html ou .zip.
 // Ícone e banner: imagem até 2 MB (o limite de 2 MB é conferido na rota).
 const MAX_IMAGEM_BYTES = 2 * 1024 * 1024; // 2 MB
@@ -237,14 +316,19 @@ app.get("/api/jogos", async (req, res) => {
     if (categoria) { valores.push(categoria); condicoes.push(`j.categoria = $${valores.length}`); }
     if (busca) { valores.push(`%${busca}%`); condicoes.push(`j.nome ILIKE $${valores.length}`); }
     const r = await db.query(
-      `SELECT j.id, j.nome, j.descricao, j.categoria, j.como_jogar, j.idade_recomendada, j.controle, j.icone_url, j.banner_url,
+      `SELECT j.id, j.estudio_id, j.nome, j.descricao, j.categoria, j.como_jogar, j.idade_recomendada, j.controle, j.icone_url, j.banner_url,
               j.criado_em, e.nome AS estudio,
               (SELECT COUNT(*) FROM curtidas c WHERE c.jogo_id = j.id) AS curtidas,
               (SELECT COUNT(*) FROM plays p WHERE p.jogo_id = j.id AND p.valido) AS plays
        FROM jogos j JOIN estudios e ON e.id = j.estudio_id
        WHERE ${condicoes.join(" AND ")} ORDER BY j.criado_em DESC`,
       valores);
-    res.json({ jogos: r.rows });
+    // Jogo duplicado: mesmo estúdio publicou o mesmo jogo mais de
+    // uma vez — a vitrine mostra uma só unidade por jogo, com os
+    // plays e as curtidas somados. O banner e o ranking da loja são
+    // calculados no navegador a partir desta lista, então já ficam
+    // certos também, sem mexer no front.
+    res.json({ jogos: agruparJogosDuplicados(r.rows, "vitrine") });
   } catch (erro) { res.status(500).json({ erro: "Não deu para listar os jogos." }); }
 });
 
@@ -272,10 +356,13 @@ app.get("/api/jogos/:id", async (req, res) => {
   } catch (erro) { res.status(500).json({ erro: "Não deu para abrir o jogo." }); }
 });
 
-// Jogar: devolve o arquivo da versão atual do jogo (HTML direto,
-// ou o .zip para baixar). Só jogo no ar e aprovado.
-// Exceção: o próprio estúdio e a dona também conseguem jogar um jogo
-// em revisão, para testar antes de aprovar. Mais ninguém consegue.
+// Jogar: devolve o arquivo da versão atual do jogo. Se o jogo foi
+// enviado como .html, devolve o HTML direto. Se foi enviado como
+// .zip, extrai o index.html de dentro do .zip e devolve ele direto
+// também — sem a dona precisar republicar o jogo. Só jogo no ar e
+// aprovado. Exceção: o próprio estúdio e a dona também conseguem
+// jogar um jogo em revisão, para testar antes de aprovar. Mais
+// ninguém consegue.
 app.get("/api/jogos/:id/jogar", async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   try {
@@ -298,9 +385,19 @@ app.get("/api/jogos/:id/jogar", async (req, res) => {
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       return res.send(v.conteudo_html || "");
     }
-    res.setHeader("Content-Type", "application/zip");
-    res.setHeader("Content-Disposition", `attachment; filename="${v.nome_arquivo}"`);
-    return res.send(v.arquivo_zip);
+    // .zip: extrai o index.html de dentro e serve ele direto, igual
+    // ao .html. O arquivo_zip vem do Postgres como Buffer (bytea).
+    let htmlDoZip = null;
+    try {
+      htmlDoZip = extrairIndexDoZip(v.arquivo_zip);
+    } catch (erro) {
+      return res.status(500).send("Não deu para abrir o jogo. O arquivo .zip parece estar estragado.");
+    }
+    if (htmlDoZip === null) {
+      return res.status(404).send("Esse jogo não tem um arquivo index.html dentro do .zip.");
+    }
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    return res.send(htmlDoZip);
   } catch (erro) { res.status(500).send("Não deu para abrir o jogo."); }
 });
 
@@ -483,7 +580,11 @@ app.get("/api/estudios/eu/jogos", exigirLogin, async (req, res) => {
       `SELECT j.*, (SELECT COUNT(*) FROM plays p WHERE p.jogo_id = j.id AND p.valido) AS plays,
               (SELECT COUNT(*) FROM curtidas c WHERE c.jogo_id = j.id) AS curtidas
        FROM jogos j WHERE j.estudio_id = $1 ORDER BY j.criado_em DESC`, [req.estudio.id]);
-    res.json({ jogos: r.rows });
+    // Jogo duplicado: o mesmo jogo publicado mais de uma vez aparece
+    // uma só vez aqui, com os plays e as curtidas somados. Se houver
+    // uma versão aprovada, é ela que aparece; se não houver, aparece
+    // a em revisão mais recente. A lista de revisão da dona não muda.
+    res.json({ jogos: agruparJogosDuplicados(r.rows, "estudio") });
   } catch (erro) { res.status(500).json({ erro: "Não deu para listar seus jogos." }); }
 });
 
@@ -743,4 +844,3 @@ app.delete("/api/painel/jogos/:id", exigirLogin, exigirDona, async (req, res) =>
 app.listen(PORT, () => {
   console.log(`WX STORE no ar na porta ${PORT}. Banco configurado: ${Boolean(DATABASE_URL)}`);
 });
-
