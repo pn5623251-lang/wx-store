@@ -358,7 +358,6 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
   .ranking h3{font-size:15px}
   .rank b{font-size:14px}
   .lancamento{padding:14px 16px}
-}
   .btn{padding:11px 18px;font-size:14px}
   .botoes .btn{flex:0 1 auto;padding:12px 22px}
   #ordenar-btn{padding:12px 16px}
@@ -839,7 +838,6 @@ function mostrarBanner(){
     +'<div class="acoes"><button class="btn verde" onclick="event.stopPropagation();jogarDireto('+j.id+')">Jogar</button><button class="btn" style="background:rgba(0,0,0,.45);color:#fff;border:1px solid rgba(255,255,255,.45)" onclick="event.stopPropagation();location.href=\'/jogo?jogo='+j.id+'\'">Detalhes</button></div>'
     +'</div>'+(j.icone_url?'<img class="capa" src="'+esc(j.icone_url)+'" alt="">':'')+'</div>'
     +'<div class="pontos">'+destaques.map((_,i)=>'<button class="'+(i===bannerIdx%destaques.length?'ativo':'')+'" onclick="bannerIdx='+i+';mostrarBanner()"></button>').join("")+'</div>';
-}
   const bel=document.getElementById("banner-el");
   let x0=null;
   bel.addEventListener("touchstart",e=>{x0=e.touches[0].clientX;},{passive:true});
@@ -932,7 +930,7 @@ async function carregarDetalhe(){
       +'<h2 style="margin:12px 0 2px;font-size:26px">'+esc(jogo.nome)+'</h2>'
       +'<p style="margin:0;color:var(--mut)"><small>por '+esc(jogo.estudio)+' · '+esc(jogo.categoria)+' · '+(jogo.plays||0)+' plays · '+(jogo.curtidas||0)+' curtidas</small></p>'
       +'<p style="margin:4px 0 0;color:var(--mut)"><small>Publicado '+new Date(jogo.criado_em).toLocaleDateString("pt-BR")+' · versão '+(jogo.versao_atual||1)+'</small></p>'
-      +(jogo.revisao_status&&jogo.revisao_status!=="aprovado"?'<div class="aviso-banco"><b>Revisão: '+(jogo.revisao_status==="recusado"?"Recusado":"Em revisão")+'.</b> '+(jogo.revisao_status==="recusado"?"Este jogo não aparece na vitrine.":"Este jogo ainda não aparece na vitrine.")+(jogo.revisao_motivo?' Motivo: '+esc(jogo.revisao_motivo):'')+'</div>':'')
+      +(jogo.revisao_status&&jogo.revisao_status!=="aprovado"?'<div class="aviso-banco"><b>Revisão: '+(jogo.revisao_status==="recusado"?"Recusado":"Em revisão")+'.</b> '+(jogo.revisao_status==="recusado"?"Este jogo não aparece na vitrine.": "Este jogo ainda não aparece na vitrine.")+(jogo.revisao_motivo?' Motivo: '+esc(jogo.revisao_motivo):'')+'</div>':'')
       +(ehDona&&jogo.revisao_status==="em_revisao"?'<div class="botoes"><button class="btn verde" onclick="aprovarJogo('+jogo.id+')">Aprovar jogo</button><button class="btn escuro" onclick="recusarJogo('+jogo.id+')">Recusar jogo</button></div>':'')
       +'<div style="margin-top:14px"><button class="btn verde grande" onclick="jogar('+jogo.id+')">Jogar</button></div>'
       +'<div class="linha-botoes">'
@@ -954,9 +952,8 @@ async function curtir(id){
     toast(r.curtido?"Você curtiu o jogo!":"Curtida retirada.");carregarDetalhe();carregarLoja();
   }catch(e){toast(e.message);}
 }
-async function ocultarJogo(id){try{await api("/api/painel/jogos/"+id,{method:"PATCH",body:JSON.stringify({status:"oculto"}})});toast("Jogo oculto da vitrine.");mostrarInicio();carregarLoja();}catch(e)
-{toast(e.message);}}
-async function mostrarJogo(id){try{await api("/api/painel/jogos/"+id,{method:"PATCH",body:JSON.stringify({status:"no_ar"}})});toast("Jogo de volta no ar.");carregarEstudio();carregarLoja();}catch(e){toast(e.message);}}
+async function ocultarJogo(id){try{await api("/api/painel/jogos/"+id,{method:"PATCH",body:JSON.stringify({status:"oculto"})});toast("Jogo oculto da vitrine.");mostrarInicio();carregarLoja();}catch(e){toast(e.message);}}
+async function mostrarJogo(id){try{await api("/api/painel/jogos/"+id,{method:"PATCH",body:JSON.stringify({status:"no_ar"})});toast("Jogo de volta no ar.");carregarEstudio();carregarLoja();}catch(e){toast(e.message);}}
 async function removerJogo(id){if(!confirm("Apagar esse jogo de vez?"))return;try{const r=await fetch("/api/painel/jogos/"+id,{method:"DELETE",credentials:"same-origin"});if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.erro||"Não deu para apagar.");}toast("Jogo apagado.");mostrarInicio();carregarLoja();}catch(e){toast(e.message);}}
 // Anúncios: DESLIGADO por enquanto (ADS_ATIVOS = false).
 // A regra já está nos Termos de Uso: quando um estúdio publica um jogo,
@@ -1400,8 +1397,6 @@ function renderLogin(area){
 
 }
 function reais(c){return (Number(c)/100).toFixed(2).replace(".",",");}
-// Lista de "Seus jogos" do painel: o mesmo HTML de sempre, para a lista
-// poder ser preenchida depois que os jogos carregarem.
 function htmlMeusJogos(lista,destaques){
   return (lista.length?'<div class="grid-meus">'+lista.map(j=>'<div class="jogo'+(destaques&&destaques.has(j.id)?' decidido-novo':'')+'" onclick="abrirOpcoesJogo('+j.id+',\''+esc(j.nome).replace(/'/g,"")+'\',\''+esc(j.descricao||"").replace(/'/g,"")+'\',\''+esc(j.categoria||"Outros")+'\',\''+esc(j.status||"no_ar")+'\',\''+revisaoDe(j)+'\',\''+esc(j.revisao_motivo||"").replace(/'/g,"")+'\')"><div class="capa">'+capaLetra(j)+'</div><h3>'+esc(j.nome)+'</h3><p>'+(j.plays||0)+' partidas'+(j.curtidas?' · ♥ '+j.curtidas:'')+' · '+rotuloRevisao(j)+'</p>'+(revisaoDe(j)==="recusado"&&j.revisao_motivo?'<p>Motivo: '+esc(j.revisao_motivo)+'</p>':'')+(revisaoDe(j)==="em_revisao"?'<p>Esperando a dona aprovar.</p>':'')+'</div>').join("")+'</div>':"<p>Nenhum jogo ainda. Toca em Publicar pra mandar o primeiro.</p>");
 }
@@ -1561,6 +1556,7 @@ function renderPainel(area,estudio){
         if(erroEl){erroEl.textContent="O arquivo do gerenciador só vale .html ou .zip.";erroEl.classList.add("mostrar");}
         toast("Só vale arquivo .html ou .zip.");
         return;
+
       }
     }
     const iconeF=document.getElementById("jogo_icone");
@@ -1731,4 +1727,3 @@ setInterval(()=>{if(!jogoId && !document.getElementById("view-inicio").hidden) c
 </script>
 </body>
 </html>
-
