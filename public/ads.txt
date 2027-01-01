@@ -1,7 +1,4 @@
-# ads.txt da WX STORE — EXEMPLO, NÃO É O ID REAL.
-# Troque pub-0000000000000000 pelo seu ID de editor do Google AdSense
-# depois que criar a conta (painel do AdSense > Conta > ID do editor).
-# Sem o ID real, este arquivo não vale para aprovar anúncios.
-# Só peça a revisão do AdSense depois que a loja tiver jogos publicados:
-# o Google recusa site vazio.
-google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0
+# WX STORE — ads.txt ainda não configurado.
+# Depois que a conta AdSense do responsável for aprovada, adicione aqui
+# a linha oficial fornecida pelo Google com o ID real do editor.
+# Não publique um ID de exemplo: ele não representa uma conta autorizada.
