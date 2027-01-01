@@ -1293,11 +1293,13 @@ function wzProximo(id){
 function wzVoltar(id){
   const w=_wizards[id];if(!w||w.enviando)return;
   if(w.passo===-1){voltarParaEstudio();return;}
-  if(w.passo<w.cfg.passos.length){
+  if(w.passo>=w.cfg.passos.length){
+    w.passo=Math.floor((w.cfg.passos.length-1)/3)*3;
+  }else{
     const inicio=Math.max(0,w.passo-3);
     for(let i=inicio;i<w.passo;i++)wzLerPasso(w,w.cfg.passos[i]);
+    w.passo=Math.max(-1,inicio);
   }
-  w.passo=Math.max(-1,w.passo-3);
   wzRender(w);
 }
 async function wzEnviar(id){
