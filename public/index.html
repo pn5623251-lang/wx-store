@@ -411,6 +411,46 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
 .wz-preview{margin-top:16px;padding:12px;border:1px solid #3b4963;border-radius:16px;background:#0a1020}.wz-preview-topo{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.wz-preview iframe{margin-top:10px}
 
 .wz-campo-grupo{padding:15px 0;border-top:1px solid #2c3549}.wz-campo-titulo{font-size:15px;font-weight:750;line-height:1.45;color:#f1f5f9;margin-bottom:7px}.wz-campo-grupo:first-of-type{border-top:0}.wz-campo-grupo .wz-rotulo{margin-top:10px}
+
+/* Tela inicial: hierarquia clara, navegação compacta e ações organizadas */
+.inicio-intro{padding:18px 4px 14px}
+.inicio-etiqueta{display:inline-flex;align-items:center;color:#86efac;font-size:10px;font-weight:900;letter-spacing:.14em;margin-bottom:7px}
+.inicio-intro h1{margin:0;font-size:clamp(25px,7vw,34px);line-height:1.04;letter-spacing:-.045em;font-weight:900;max-width:520px}
+.inicio-intro p{margin:8px 0 0;color:var(--mut);font-size:14px;font-weight:500}
+.inicio-lista-topo{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:14px 0 8px}
+.inicio-lista-topo h2.sec{margin:0 0 3px}
+.inicio-lista-topo .sub{margin:0}
+.inicio-lista-topo #ordenar-btn{width:auto;min-width:145px;max-width:48%;font-size:12px;padding:9px 10px;gap:6px}
+.inicio-lista-topo #ordenar-resumo{display:none}
+.inicio-acoes{display:grid;grid-template-columns:1fr;gap:8px;margin:12px 0 14px}
+.inicio-acoes>.btn{min-height:48px;font-size:14px;border-radius:12px}
+.inicio-acoes-sec{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.inicio-acoes-sec .btn{min-height:43px;padding:9px 8px;font-size:12px;white-space:normal;line-height:1.2}
+.pilula{gap:4px;padding:5px;box-shadow:0 5px 18px rgba(0,0,0,.18)}
+.pilula button{min-height:49px;justify-content:center;padding:6px 2px;font-size:10px;letter-spacing:0}
+.pilula button svg.ic{width:20px;height:20px}
+.vitrine{margin-top:12px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.ranking{margin-top:10px}
+#lancamento-area:empty,#ranking-area:empty{display:none}
+#lista.grid{margin-top:12px;gap:10px}
+.jogo .capa{border-radius:12px}
+.jogo h3{font-size:14px}
+@media(max-width:430px){
+  main{padding-left:12px;padding-right:12px}
+  .marca-topo{font-size:26px;margin:5px 0 9px}
+  .pilula button{font-size:9px;min-height:46px}
+  .inicio-intro{padding-top:15px}
+  .inicio-lista-topo{align-items:flex-start;flex-direction:column;gap:8px}
+  .inicio-lista-topo #ordenar-btn{width:100%;max-width:none}
+  .inicio-lista-topo #ordenar-resumo{display:inline}
+  .inicio-acoes-sec .btn{font-size:11px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+}
+@media(min-width:600px){
+  .inicio-acoes{grid-template-columns:1fr 1fr;align-items:stretch}
+  .inicio-acoes>.btn{height:100%}
+  .inicio-acoes-sec{grid-template-columns:1fr 1fr}
+}
 </style>
 </head>
 <body>
@@ -424,7 +464,7 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
 <main>
   <div class="marca-topo">WX <span>STORE</span></div>
   <div class="pilula" role="navigation">
-    <button id="nav-inicio" class="ativo" onclick="mostrarInicio()" aria-label="Início"><span id="ic-inicio"></span></button>
+    <button id="nav-inicio" class="ativo" onclick="mostrarInicio()" aria-label="Início"><span id="ic-inicio"></span><span>Início</span></button>
     <button id="nav-curtidos" onclick="mostrarCurtidos()"><span id="ic-curtidos"></span>Curtidos</button>
     <button id="nav-novos" onclick="mostrarNovos()"><span id="ic-novos"></span>Novos</button>
     <button id="nav-menu" onclick="mostrarMenu()"><span id="ic-menu"></span>Menu</button>
@@ -451,15 +491,23 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
   </section>
 
   <section id="view-inicio">
+    <div class="inicio-intro">
+      <span class="inicio-etiqueta">WX GAMES · JOGOS DE NAVEGADOR</span>
+      <h1>Seu próximo jogo começa aqui.</h1>
+      <p>Descubra, curta e jogue grátis direto no navegador.</p>
+    </div>
     <div class="vitrine">
       <div id="banner-area"></div>
     </div>
     <div id="ranking-area"></div>
     <div id="lancamento-area"></div>
-    <h2 class="sec"><span id="ic-carrinho"></span>Para você</h2>
-    <p class="sub" id="para-voce-sub">Jogos novos · grátis, direto no navegador</p>
-    <div class="aviso-banco"><b>Banco de dados:</b> os jogos e os estúdios ficam guardados no banco de dados.</div>
-    <button id="ordenar-btn" onclick="abrirFiltros()"><span id="ic-ordenar"></span><b>Ordenar e filtrar</b><span id="ordenar-resumo">Novos · Todos</span><span class="seta">⌄</span></button>
+    <div class="inicio-lista-topo">
+      <div>
+        <h2 class="sec"><span id="ic-carrinho"></span>Para você</h2>
+        <p class="sub" id="para-voce-sub">Jogos novos · grátis, direto no navegador</p>
+      </div>
+      <button id="ordenar-btn" onclick="abrirFiltros()"><span id="ic-ordenar"></span><b>Ordenar e filtrar</b><span id="ordenar-resumo">Novos · Todos</span><span class="seta">⌄</span></button>
+    </div>
     <div id="filtros">
       <label>Ordenar
         <select id="ordem" onchange="aplicarFiltros()">
@@ -471,10 +519,12 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
       <label>Categoria</label>
       <div class="chips" id="chips-cat"></div>
     </div>
-    <div class="botoes">
-      <button class="btn verde" onclick="jogarAleatorio()">Jogar um aleatório</button>
-      <button class="btn azul" onclick="atualizarLoja()">Atualizar</button>
-      <button class="btn escuro" onclick="mostrarEstudio()">Publicar jogo</button>
+    <div class="inicio-acoes">
+      <button class="btn verde" onclick="jogarAleatorio()"><span aria-hidden="true">▶</span> Jogar um aleatório</button>
+      <div class="inicio-acoes-sec">
+        <button class="btn azul" onclick="atualizarLoja()"><span aria-hidden="true">↻</span> Atualizar jogos</button>
+        <button class="btn escuro" onclick="mostrarEstudio()"><span aria-hidden="true">＋</span> Publicar jogo</button>
+      </div>
     </div>
     <div id="lista" class="grid"><p>Carregando jogos…</p></div>
   </section>
