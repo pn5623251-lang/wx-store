@@ -17,7 +17,7 @@
 <link rel="icon" type="image/svg+xml" href="/icone.svg">
 <link rel="apple-touch-icon" href="/icone-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<!-- Google AdSense: o código do AdSense entra aqui (dentro do <head>) SÓ depois que o Google aprovar a loja. Não colar nada aqui antes disso. Anúncios continuam desligados (ADS_ATIVOS = false). O arquivo /ads.txt já existe; troque o ID de exemplo pelo seu ID de editor de verdade depois que criar a conta no AdSense. -->
+<!-- A integração publicitária está desligada. Só adicionar código do Google após aprovação da conta responsável e, para anúncios em jogos HTML5, autorização específica para H5 Games Ads. O ads.txt será preenchido com o ID real do editor após a aprovação. -->
 <style>
 :root{color-scheme:dark;--bg:#101114;--card:#25272d;--card2:#30333b;--card3:#1b1d22;--txt:#f4f4f5;--mut:#a8aeb9;--line:rgba(255,255,255,.10);--green:#22c55e;--greenD:#16a34a}
 *{box-sizing:border-box}
@@ -1103,16 +1103,9 @@ async function curtir(id){
 async function ocultarJogo(id){try{await api("/api/painel/jogos/"+id,{method:"PATCH",body:JSON.stringify({status:"oculto"})});toast("Jogo oculto da vitrine.");mostrarInicio();carregarLoja();}catch(e){toast(e.message);}}
 async function mostrarJogo(id){try{await api("/api/painel/jogos/"+id,{method:"PATCH",body:JSON.stringify({status:"no_ar"})});toast("Jogo de volta no ar.");carregarEstudio();carregarLoja();}catch(e){toast(e.message);}}
 async function removerJogo(id){if(!confirm("Apagar esse jogo de vez?"))return;try{const r=await fetch("/api/painel/jogos/"+id,{method:"DELETE",credentials:"same-origin"});if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.erro||"Não deu para apagar.");}toast("Jogo apagado.");mostrarInicio();carregarLoja();}catch(e){toast(e.message);}}
-// Anúncios: DESLIGADO por enquanto (ADS_ATIVOS = false).
-// A regra já está nos Termos de Uso: quando um estúdio publica um jogo,
-// ele autoriza a loja a mostrar anúncios para quem joga — no máximo
-// 2 anúncios a cada 4 jogos diferentes jogados, sempre antes de o jogo
-// começar. Mas anúncio de verdade só existe depois que o Google AdSense
-// aprovar a loja. Enquanto ADS_ATIVOS for false, o jogo começa normal,
-// sem nenhuma tela a mais, e nada é contado para anúncio.
-// Anúncios em tela cheia estão desativados.
-// Só serão integrados após aprovação e autorização para H5 Games Ads.
-// Não mostramos telas falsas nem bloqueamos o acesso ao jogo com anúncios comuns.
+// Anúncios em tela cheia permanecem desativados.
+// A loja não força anúncios nem interrompe o início dos jogos.
+// Uma integração H5 só será feita após elegibilidade e aprovação do Google.
 let timerPlay=null,tempoPlay=0,timerContagem=null;
 function jogar(id){
   iniciarJogo(id);
@@ -1470,9 +1463,9 @@ const WZ_JOGO={
   intro:{titulo:"Publicar jogo",texto:"<b>Seu jogo vai para revisão antes de aparecer na loja.</b><br>Depois que você publicar, a dona olha o jogo e aprova ou recusa. Se recusar, ela escreve o motivo e você vê o motivo aqui, nos seus jogos.<br>A aprovação leva no mínimo 6 horas. A gente avisa aqui no seu painel quando decidir."},
   passos:[
     {id:"nome",rotulo:"Nome do jogo",pergunta:"Qual é o nome do jogo?",tipo:"texto",placeholder:"Ex.: Garrafa Flip 3D",obrigatorio:true,validar:(w)=>w.valores.nome?"":"Escreva o nome do jogo."},
-    {id:"descricao",rotulo:"Descrição",pergunta:"Descreva o seu jogo.",tipo:"textarea",placeholder:"Ex.: Um jogo de corrida maluca com carros 3D.",obrigatorio:true,ajuda:"Obrigatória. O Google AdSense exige uma descrição em cada jogo.",validar:(w)=>w.valores.descricao?"":"Escreva uma descrição para o jogo. O Google AdSense exige descrição em cada jogo."},
+    {id:"descricao",rotulo:"Descrição",pergunta:"Descreva o seu jogo.",tipo:"textarea",placeholder:"Ex.: Um jogo de corrida maluca com carros 3D.",obrigatorio:true,ajuda:"Escreva uma descrição original e útil, com pelo menos 60 caracteres. Explique o objetivo, a experiência e o diferencial do jogo.",validar:(w)=>String(w.valores.descricao||"").trim().length>=60?"":"Escreva uma descrição original com pelo menos 60 caracteres."},
     {id:"categoria",rotulo:"Categoria",pergunta:"De qual categoria é o seu jogo?",tipo:"select",padrao:"Outros",opcoes:["Ação","Aventura","Cartas","Estratégia","Plataforma","Puzzle","Outros"]},
-    {id:"como_jogar",rotulo:"Como se joga",pergunta:"Como se joga? Explique os controles.",tipo:"textarea",placeholder:"Ex.: Toque na tela para pular e desvie dos obstáculos.",obrigatorio:true,ajuda:"Obrigatório. Explique os controles em poucas linhas, para quem nunca jogou entender.",validar:(w)=>w.valores.como_jogar?"":"Explique como se joga, em poucas linhas."},
+    {id:"como_jogar",rotulo:"Como se joga",pergunta:"Como se joga? Explique os controles.",tipo:"textarea",placeholder:"Ex.: Toque na tela para pular e desvie dos obstáculos.",obrigatorio:true,ajuda:"Explique os controles e o objetivo em pelo menos 20 caracteres, para alguém que nunca jogou entender.",validar:(w)=>String(w.valores.como_jogar||"").trim().length>=20?"":"Explique como se joga com pelo menos 20 caracteres."},
     {id:"idade_recomendada",rotulo:"Idade recomendada",pergunta:"Qual é a idade recomendada para jogar?",tipo:"select",padrao:"Livre",opcoes:["Livre","10+","12+","14+","16+","18+"]},
     {id:"controle",rotulo:"Controle",pergunta:"O jogo funciona só com toque, ou precisa de teclado?",tipo:"select",padrao:"Só toque",opcoes:["Só toque","Teclado e toque","Teclado"]},
     {id:"jogadores",rotulo:"Jogadores",pergunta:"O jogo é para um jogador ou mais?",tipo:"select",padrao:"Só 1 jogador",opcoes:["Só 1 jogador","2 jogadores","Vários jogadores"]},
