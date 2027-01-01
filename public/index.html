@@ -971,7 +971,7 @@ async function carregarDetalhe(){
     const trailerEmbed=urlEmbedYoutube(jogo.trailer_url);
     const imagensGaleria=Array.isArray(jogo.galeria_urls)?jogo.galeria_urls.filter(url=>/^https?:\/\//i.test(String(url||""))):[];
     document.getElementById("detalhe-conteudo").innerHTML=
-      +(jogo.banner_url?'<img class="detalhe-banner" src="'+esc(jogo.banner_url)+'" alt="">':'')
+      (jogo.banner_url?'<img class="detalhe-banner" src="'+esc(jogo.banner_url)+'" alt="">':'')
       +(jogo.icone_url?'<img class="detalhe-icone" src="'+esc(jogo.icone_url)+'" alt="">':'')
       +'<h2 style="margin:12px 0 2px;font-size:26px">'+esc(jogo.nome)+'</h2>'
       +'<p style="margin:0;color:var(--mut)"><small>por '+esc(jogo.estudio)+' · '+esc(jogo.categoria)+' · '+(jogo.plays||0)+' plays · '+(jogo.curtidas||0)+' curtidas</small></p>'
