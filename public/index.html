@@ -373,6 +373,27 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
   .banner{min-height:480px}
 }
 @media(max-width:380px){.banner h2{font-size:24px}.banner .capa{width:68px;top:34px}.grid{gap:6px}}
+
+/* WX STORE — refinamento dos formulários */
+.wz-card{background:linear-gradient(160deg,#171c2b,#111521);border:1px solid #30394e;border-radius:22px;padding:clamp(18px,4vw,30px);box-shadow:0 18px 50px rgba(0,0,0,.24)}
+.wz-numero{font-size:clamp(22px,4vw,30px);letter-spacing:-.03em}
+.wz-pergunta{font-size:16px;line-height:1.55;color:#e5e7eb}
+.wz-rotulo{margin:18px 0 8px;color:#dbe4f5;font-weight:700;letter-spacing:.01em}
+.wz-card input:not([type=checkbox]):not([type=file]),.wz-card select,.wz-card textarea{width:100%;box-sizing:border-box;border:1px solid #3b465e;border-radius:12px;background:#0c1220;color:#f8fafc;padding:13px 14px;font:inherit;outline:none}
+.wz-card input:focus,.wz-card select:focus,.wz-card textarea:focus{border-color:#4d8dff;box-shadow:0 0 0 3px rgba(59,130,246,.18)}
+.wz-card input[type=file]{display:block;width:100%;box-sizing:border-box;padding:12px;border:1px dashed #52617e;border-radius:12px;background:#0c1220;color:#dbe4f5}
+.wz-barra{height:8px;background:#283247;border-radius:99px;overflow:hidden}
+.wz-preenchimento{height:100%;background:linear-gradient(90deg,#2878f0,#54a2ff);border-radius:99px;transition:width .2s ease}
+.wz-botoes{gap:12px}
+.wz-botoes .btn.azul{background:#2677ee;color:white;border:0;border-radius:12px;font-weight:800}
+.wz-botoes .btn.azul:hover{background:#1765d5}
+.wz-check{display:flex;gap:10px;align-items:flex-start;background:#0c1220;border:1px solid #30394e;border-radius:12px;padding:14px;line-height:1.5}
+.wz-arquivo-nome{font-size:13px;color:#a9c9ff;margin:7px 0}
+@media(max-width:560px){.wz-card{padding:17px;border-radius:17px}.wz-botoes{display:flex;flex-wrap:wrap}.wz-botoes .btn{flex:1;min-width:120px}}
+
+.wz-preview{margin-top:16px;padding:12px;border:1px solid #3b4963;border-radius:16px;background:#0a1020}.wz-preview-topo{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.wz-preview iframe{margin-top:10px}
+
+.wz-campo-grupo{padding:15px 0;border-top:1px solid #2c3549}.wz-campo-titulo{font-size:15px;font-weight:750;line-height:1.45;color:#f1f5f9;margin-bottom:7px}.wz-campo-grupo:first-of-type{border-top:0}.wz-campo-grupo .wz-rotulo{margin-top:10px}
 </style>
 </head>
 <body>
@@ -1110,6 +1131,7 @@ function wzTextoResumo(p,w){
     return partes.length?partes.join(" · "):"—";
   }
   if(p.tipo==="file")return w.arquivos[p.id]?w.arquivos[p.id].name:"—";
+  if(p.tipo==="midia")return ["Banner: "+((w.arquivos.banner?w.arquivos.banner.name:"—")),"Galeria: "+((w.arquivos.galeria||[]).map(f=>f.name).join(", ")||"—"),"Trailer: "+(w.valores.trailer_url||"—")].join(" · ");
   if(p.tipo==="senha")return w.valores[p.id]?"••••••":"—";
   const v=w.valores[p.id];
   return (v===undefined||v==="")?"—":String(v);
@@ -1133,13 +1155,22 @@ function wzCampoHtml(p,w){
     const nomeArq=w.arquivos[p.id]?'<div class="wz-arquivo-nome">Escolhido: '+esc(w.arquivos[p.id].name)+'</div>':"";
     return rotulo+'<input type="file" id="'+base+p.id+'" accept="image/*" onchange="wzArquivo(\''+w.id+'\',\''+p.id+'\',this)">'+nomeArq;
   }
+  if(p.tipo==="midia"){
+    const banner=w.arquivos.banner?'<div class="wz-arquivo-nome">✓ '+esc(w.arquivos.banner.name)+'</div>':"";
+    const fotos=(w.arquivos.galeria||[]).map(f=>'<div class="wz-arquivo-nome">✓ '+esc(f.name)+'</div>').join("");
+    return '<div class="wz-rotulo">Banner do jogo (opcional)</div><input type="file" id="'+base+'banner" accept="image/*" onchange="wzArquivo(\''+w.id+'\',\'banner\',this)">'+banner
+      +'<div class="wz-rotulo">Galeria — até 5 imagens (opcional)</div><input type="file" id="'+base+'galeria" accept="image/*" multiple onchange="wzArquivo(\''+w.id+'\',\'galeria\',this)">'+fotos
+      +'<div class="wz-rotulo">Trailer do YouTube (opcional)</div><input type="url" id="'+base+'trailer_url" value="'+esc(w.valores.trailer_url||"")+'" placeholder="https://youtu.be/...">';
+  }
   if(p.tipo==="arquivos"){
     const n1=w.arquivos.arquivo?'<div class="wz-arquivo-nome">Escolhido: '+esc(w.arquivos.arquivo.name)+'</div>':"";
     const n2=w.arquivos.arquivo_gerenciador?'<div class="wz-arquivo-nome">Escolhido: '+esc(w.arquivos.arquivo_gerenciador.name)+'</div>':"";
     return '<div class="wz-rotulo">ARQUIVO DO JOGO (.HTML OU .ZIP) <span class="obr">(obrigatório)</span></div>'
       +'<input type="file" id="'+base+'arquivo" accept=".html,.zip" onchange="wzArquivo(\''+w.id+'\',\'arquivo\',this)">'+n1
       +'<div class="wz-rotulo">OU PELO GERENCIADOR DE ARQUIVOS</div>'
-      +'<input type="file" id="'+base+'arquivo_gerenciador" onchange="wzArquivo(\''+w.id+'\',\'arquivo_gerenciador\',this)">'+n2;
+      +'<input type="file" id="'+base+'arquivo_gerenciador" onchange="wzArquivo(\''+w.id+'\',\'arquivo_gerenciador\',this)">'+n2
+      +'<button type="button" class="btn azul" onclick="wzTestar(\''+w.id+'\')">TESTAR JOGO</button>'
+      +'<div id="wz-preview-'+w.id+'" class="wz-preview" hidden></div>';
   }
   const tipoHtml={texto:"text",email:"email",tel:"tel",senha:"password",numero:"number"}[p.tipo]||"text";
   return rotulo+'<input type="'+tipoHtml+'" id="'+base+p.id+'" value="'+esc(val)+'" placeholder="'+esc(p.placeholder||"")+'"'+(p.tipo==="numero"?' min="1" max="120"':"")+(p.tipo==="email"?' autocomplete="email"':"")+(p.tipo==="senha"?' autocomplete="new-password"':"")+(p.tipo==="tel"?' autocomplete="tel"':"")+'>';
@@ -1170,21 +1201,27 @@ function wzRender(w){
       +'<button class="btn verde grande" id="wz-enviar-'+w.id+'" onclick="wzEnviar(\''+w.id+'\')">'+esc(w.cfg.botaoFinal)+'</button></div></div>';
     return;
   }
-  const p=w.cfg.passos[w.passo];
-  const n=w.passo+1;
-  const pct=Math.round(n/total*100);
-  el.innerHTML='<div class="wz-card">'
-    +'<div class="wz-barra"><div class="wz-preenchimento" style="width:'+pct+'%"></div></div>'
-    +'<div class="wz-contagem">Pergunta '+n+' de '+total+'</div>'
-    +'<h2 class="wz-numero">Pergunta '+n+'</h2>'
-    +'<p class="wz-pergunta">'+esc(p.pergunta)+'</p>'
+  const inicio=w.passo;
+  const fim=Math.min(inicio+3,total);
+  const pct=Math.round(fim/total*100);
+  const campos=w.cfg.passos.slice(inicio,fim).map((p,i)=>
+    '<section class="wz-campo-grupo"><div class="wz-campo-titulo">'+(inicio+i+1)+'. '+esc(p.pergunta)+'</div>'
     +wzCampoHtml(p,w)
     +(p.ajuda?'<p class="campo-ajuda">'+esc(p.ajuda)+'</p>':"")
+    +'</section>'
+  ).join("");
+  el.innerHTML='<div class="wz-card">'
+    +'<div class="wz-barra"><div class="wz-preenchimento" style="width:'+pct+'%"></div></div>'
+    +'<div class="wz-contagem">Etapa '+(Math.floor(inicio/3)+1)+' · '+fim+' de '+total+' perguntas</div>'
+    +'<h2 class="wz-numero">'+(w.id==="criar"?"Dados do estúdio":"Detalhes do jogo")+'</h2>'
+    +'<p class="wz-pergunta">Preencha os campos abaixo. Você pode revisar tudo antes de enviar.</p>'
+    +campos
     +'<p class="wz-erro" id="wz-erro-'+w.id+'"></p>'
     +'<div class="wz-botoes"><button class="btn escuro" onclick="wzVoltar(\''+w.id+'\')">Voltar</button>'
-    +'<button class="btn verde" onclick="wzProximo(\''+w.id+'\')">Próximo</button></div></div>';
-  const campo=document.getElementById("wz-"+w.id+"-"+p.id);
-  if(campo&&(p.tipo==="texto"||p.tipo==="email"||p.tipo==="tel"||p.tipo==="numero"||p.tipo==="senha"||p.tipo==="textarea"))campo.focus();
+    +'<button class="btn verde" onclick="wzProximo(\''+w.id+'\')">Continuar</button></div></div>';
+  const primeiro=w.cfg.passos[inicio];
+  const campo=document.getElementById("wz-"+w.id+"-"+primeiro.id);
+  if(campo&&(primeiro.tipo==="texto"||primeiro.tipo==="email"||primeiro.tipo==="tel"||primeiro.tipo==="numero"||primeiro.tipo==="senha"||primeiro.tipo==="textarea"))campo.focus();
 }
 function wzLerPasso(w,p){
   const base="wz-"+w.id+"-";
@@ -1193,6 +1230,7 @@ function wzLerPasso(w,p){
     if(el)w.valores[p.id]=el.checked;
     return;
   }
+  if(p.tipo==="midia"){const trailer=document.getElementById("wz-"+w.id+"-trailer_url");if(trailer)w.valores.trailer_url=String(trailer.value||"").trim();return;}
   if(p.tipo==="arquivos"||p.tipo==="file")return; // arquivos já vão para w.arquivos no onchange
   const el=document.getElementById(base+p.id);
   if(!el)return;
@@ -1200,6 +1238,16 @@ function wzLerPasso(w,p){
 }
 function wzArquivo(wid,campo,input){
   const w=_wizards[wid];if(!w)return;
+  if(campo==="galeria"){
+    const lista=Array.from(input.files||[]);
+    if(lista.length>5){input.value="";wzMostrarErro(w,"Escolha no máximo 5 imagens para a galeria.");return;}
+    if(lista.some(f=>f.size>2*1024*1024)){input.value="";wzMostrarErro(w,"Cada imagem da galeria pode ter até 2 MB.");return;}
+    w.arquivos.galeria=lista;
+    const anterior=input.parentNode.querySelectorAll(".wz-arquivo-nome");
+    anterior.forEach(x=>x.remove());
+    lista.forEach(f=>{const d=document.createElement("div");d.className="wz-arquivo-nome";d.textContent="✓ "+f.name;input.parentNode.insertBefore(d,input.nextSibling);});
+    return;
+  }
   if(input.files&&input.files[0]){
     w.arquivos[campo]=input.files[0];
     let alvo=input.nextSibling;
@@ -1207,6 +1255,21 @@ function wzArquivo(wid,campo,input){
     if(!alvo){alvo=document.createElement("div");alvo.className="wz-arquivo-nome";input.parentNode.insertBefore(alvo,input.nextSibling);}
     alvo.textContent="Escolhido: "+input.files[0].name;
   }
+}
+function wzTestar(id){
+  const w=_wizards[id];if(!w)return;
+  const f=w.arquivos.arquivo||w.arquivos.arquivo_gerenciador;
+  const area=document.getElementById("wz-preview-"+id);
+  if(!f){wzMostrarErro(w,"Escolha primeiro o arquivo .html do jogo para testar.");return;}
+  if(!String(f.name||"").toLowerCase().endsWith(".html")){wzMostrarErro(w,"A prévia rápida funciona com arquivo .html. Para testar um .zip, extraia o projeto e selecione o index.html.");return;}
+  if(!area)return;
+  area.hidden=false;
+  area.innerHTML='<div class="wz-preview-topo"><b>Prévia do jogo</b><button type="button" class="btn escuro" onclick="document.getElementById(\'wz-preview-'+id+'\').hidden=true">Fechar teste</button></div><p class="campo-ajuda">O jogo está rodando em uma área isolada desta página.</p><iframe title="Prévia do jogo" sandbox="allow-scripts" style="display:block;width:100%;height: min(70vh,560px);min-height:320px;border:1px solid #52617e;border-radius:14px;background:#fff"></iframe>';
+  const frame=area.querySelector("iframe");
+  const reader=new FileReader();
+  reader.onload=()=>{const blob=new Blob([reader.result],{type:"text/html"});frame.src=URL.createObjectURL(blob);};
+  reader.onerror=()=>{area.innerHTML+="<p>Não foi possível abrir a prévia deste arquivo.</p>";};
+  reader.readAsText(f);
 }
 function wzMostrarErro(w,msg){
   const el=document.getElementById("wz-erro-"+w.id);
@@ -1216,19 +1279,27 @@ function wzProximo(id){
   const w=_wizards[id];if(!w||w.enviando)return;
   if(w.passo===-1){w.passo=0;wzRender(w);return;}
   if(w.passo<w.cfg.passos.length){
-    const p=w.cfg.passos[w.passo];
-    wzLerPasso(w,p);
-    const erro=p.validar?p.validar(w):"";
-    if(erro){wzMostrarErro(w,erro);return;}
-    w.passo++;
+    const fim=Math.min(w.passo+3,w.cfg.passos.length);
+    for(let i=w.passo;i<fim;i++){
+      const p=w.cfg.passos[i];
+      wzLerPasso(w,p);
+      const erro=p.validar?p.validar(w):"";
+      if(erro){wzMostrarErro(w,erro);return;}
+    }
+    w.passo=fim;
     wzRender(w);
   }
 }
 function wzVoltar(id){
   const w=_wizards[id];if(!w||w.enviando)return;
   if(w.passo===-1){voltarParaEstudio();return;}
-  if(w.passo<w.cfg.passos.length)wzLerPasso(w,w.cfg.passos[w.passo]);
-  w.passo--;
+  if(w.passo>=w.cfg.passos.length){
+    w.passo=Math.floor((w.cfg.passos.length-1)/3)*3;
+  }else{
+    const inicio=Math.max(0,w.passo-3);
+    for(let i=inicio;i<w.passo;i++)wzLerPasso(w,w.cfg.passos[i]);
+    w.passo=Math.max(-1,inicio);
+  }
   wzRender(w);
 }
 async function wzEnviar(id){
@@ -1298,7 +1369,7 @@ const WZ_JOGO={
     {id:"versao_jogo",rotulo:"Versão do jogo",pergunta:"Qual é a versão do jogo?",tipo:"texto",placeholder:"Ex.: 1.0",padrao:"1.0"},
     {id:"arquivo",rotulo:"Arquivo do jogo",pergunta:"Qual é o arquivo do jogo?",tipo:"arquivos",obrigatorio:true,ajuda:"Só vale .html ou .zip, até 45 MB. A segunda opção abre o gerenciador de arquivos do celular.",validar:(w)=>{const a=w.arquivos.arquivo,b=w.arquivos.arquivo_gerenciador;if(!a&&!b)return "Escolha o arquivo do jogo (.html ou .zip), na primeira opção ou no gerenciador de arquivos.";for(const f of [a,b]){if(f){const nm=(f.name||"").toLowerCase();if(!nm.endsWith(".html")&&!nm.endsWith(".zip"))return "Só vale arquivo .html ou .zip.";}}return "";}},
     {id:"icone",rotulo:"Ícone do jogo",pergunta:"Escolha o ícone do jogo.",tipo:"file",ajuda:"Aparece na vitrine e no detalhe do jogo. Até 2 MB.",validar:(w)=>{const f=w.arquivos.icone;return (f&&f.size>2*1024*1024)?"O ícone passa de 2 MB. Escolha uma imagem menor.":"";}},
-    {id:"banner",rotulo:"Banner do jogo",pergunta:"Escolha o banner do jogo.",tipo:"file",ajuda:"Aparece no topo da página do jogo. Até 2 MB.",validar:(w)=>{const f=w.arquivos.banner;return (f&&f.size>2*1024*1024)?"O banner passa de 2 MB. Escolha uma imagem menor.":"";}},
+    {id:"banner",rotulo:"Imagens e trailer",pergunta:"Adicione materiais para apresentar seu jogo.",tipo:"midia",ajuda:"Tudo opcional. Banner até 2 MB e até 5 imagens de galeria, cada uma até 2 MB.",validar:(w)=>{const f=w.arquivos.banner;const g=w.arquivos.galeria||[];if(f&&f.size>2*1024*1024)return "O banner passa de 2 MB.";if(g.length>5)return "Escolha no máximo 5 imagens.";if(g.some(x=>x.size>2*1024*1024))return "Cada imagem da galeria pode ter até 2 MB.";return ""; }},
     {id:"declaracao_direito",rotulo:"Declaração de direito",pergunta:"O jogo é seu?",tipo:"checkbox",texto:"Declaro que este jogo é meu, ou que eu tenho o direito de publicar ele, e que ele não copia o jogo de outra pessoa.",obrigatorio:true,validar:(w)=>w.valores.declaracao_direito?"":"Para publicar o jogo, marque a declaração de que o jogo é seu, ou que você tem o direito de publicar ele, e que ele não copia o jogo de outra pessoa."},
     {id:"declaracao_conteudo",rotulo:"Declaração de conteúdo",pergunta:"O jogo é seguro para todo mundo?",tipo:"checkbox",texto:"Declaro que este jogo não tem conteúdo adulto, violento, ilegal, de ódio ou que engane o jogador.",obrigatorio:true,validar:(w)=>w.valores.declaracao_conteudo?"":"Para publicar o jogo, marque a declaração de que o jogo não tem conteúdo adulto, violento, ilegal, de ódio ou que engane o jogador."},
     {id:"aceito_termos",rotulo:"Termos de Uso",pergunta:"Para publicar o jogo, leia e aceite os Termos de Uso e a Política de Privacidade.",tipo:"checkbox",textoHtml:TERMOS_HTML,obrigatorio:true,validar:(w)=>w.valores.aceito_termos?"":"Para publicar o jogo, marque que você leu e aceitou os Termos de Uso e a Política de Privacidade."}
@@ -1323,6 +1394,8 @@ const WZ_JOGO={
     if(w.arquivos.arquivo_gerenciador)fd.append("arquivo_gerenciador",w.arquivos.arquivo_gerenciador);
     if(w.arquivos.icone)fd.append("icone",w.arquivos.icone);
     if(w.arquivos.banner)fd.append("banner",w.arquivos.banner);
+    (w.arquivos.galeria||[]).forEach(f=>fd.append("galeria",f));
+    fd.append("trailer_url",v.trailer_url||"");
     fd.append("declaracao_direito","on");
     fd.append("declaracao_conteudo","on");
     const r=await fetch("/api/jogos",{method:"POST",credentials:"same-origin",body:fd});
