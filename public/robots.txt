@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /console
+Disallow: /revisao
+Disallow: /api/
+
+Sitemap: https://wxstore.online/sitemap.xml
