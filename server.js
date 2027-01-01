@@ -347,7 +347,10 @@ app.get("/api/jogos", async (req, res) => {
     // calculados no navegador a partir desta lista, então já ficam
     // certos também, sem mexer no front.
     res.json({ jogos: agruparJogosDuplicados(r.rows, "vitrine") });
-  } catch (erro) { res.status(500).json({ erro: "Não deu para listar os jogos." }); }
+  } catch (erro) {
+    console.error("ERRO AO LISTAR JOGOS:", erro);
+    res.status(500).json({ erro: "Não deu para listar os jogos." });
+  }
 });
 
 // Ver um jogo (?jogo=id na página, ou /api/jogos/3 aqui).
