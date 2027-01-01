@@ -1,3 +1,4 @@
+
 // WX STORE — servidor da loja, fora do Muse.
 // ============================================================
 // O que ele faz:
@@ -6,7 +7,7 @@
 //  3. API da loja: listar jogos, ver um jogo, curtir, registrar play
 //     (só vale depois de 30 segundos de jogo de verdade).
 //  4. Estúdio: criar conta pelo formulário e entrar com o nome do
-//     estúdio ou o e-mail + senha, publicar jogo (HTML ou .zip de até 45 MB),
+//     estúdio ou o e-mail + senha, publicar jogos para navegador, Windows, Linux e Android,
 //     ver sua comissão e pedir saque via Pix. O nome do estúdio e
 //     a senha ficam guardados no servidor (a senha só como código
 //     secreto, nunca escrita). No telefone, o login só fica guardado
@@ -234,7 +235,7 @@ function extrairIndexDoZip(bufferZip) {
   return zip.readAsText(entrada);
 }
 
-// Upload do jogo: na memória, até 45 MB, só .html ou .zip.
+// Upload dos arquivos de jogo: até 45 MB por arquivo; total por publicação até 90 MB.
 // Ícone e banner: imagem até 2 MB (o limite de 2 MB é conferido na rota).
 const MAX_IMAGEM_BYTES = 2 * 1024 * 1024; // 2 MB
 const upload = multer({
@@ -242,20 +243,32 @@ const upload = multer({
   limits: { fileSize: MAX_ARQUIVO_BYTES },
   fileFilter: (req, arquivo, cb) => {
     const nome = (arquivo.originalname || "").toLowerCase();
-    if (arquivo.fieldname === "icone" || arquivo.fieldname === "banner") {
+    if (arquivo.fieldname === "icone" || arquivo.fieldname === "banner" || arquivo.fieldname === "galeria") {
       const okExt = nome.endsWith(".png") || nome.endsWith(".jpg") || nome.endsWith(".jpeg") || nome.endsWith(".gif") || nome.endsWith(".webp") || nome.endsWith(".svg");
-      if ((arquivo.mimetype || "").startsWith("image/") && okExt) return cb(null, true);
-      return cb(new Error("O ícone e o banner precisam ser imagem (PNG, JPG, GIF, WebP ou SVG)."));
+      const okGaleria = nome.endsWith(".png") || nome.endsWith(".jpg") || nome.endsWith(".jpeg") || nome.endsWith(".webp");
+      if ((arquivo.mimetype || "").startsWith("image/") && (arquivo.fieldname === "galeria" ? okGaleria : okExt)) return cb(null, true);
+      return cb(new Error("Envie uma imagem válida. A galeria aceita PNG, JPG ou WebP."));
     }
-    if (nome.endsWith(".html") || nome.endsWith(".zip")) return cb(null, true);
-    cb(new Error("Só vale arquivo .html ou .zip."));
+    const campo = arquivo.fieldname;
+    const extensoes = {
+      arquivo: [".html", ".zip"], arquivo_gerenciador: [".html", ".zip"],
+      arquivo_windows: [".zip", ".exe"], arquivo_linux: [".zip", ".appimage", ".deb"],
+      arquivo_android: [".apk"]
+    };
+    const permitidas = extensoes[campo] || [];
+    if (permitidas.some(ext => nome.endsWith(ext))) return cb(null, true);
+    cb(new Error("Formato de arquivo não permitido para esta plataforma."));
   },
 });
 const uploadJogo = upload.fields([
   { name: "arquivo", maxCount: 1 },
   { name: "arquivo_gerenciador", maxCount: 1 },
+  { name: "arquivo_windows", maxCount: 1 },
+  { name: "arquivo_linux", maxCount: 1 },
+  { name: "arquivo_android", maxCount: 1 },
   { name: "icone", maxCount: 1 },
   { name: "banner", maxCount: 1 },
+  { name: "galeria", maxCount: 5 },
 ]);
 
 app.use(express.json({ limit: "1mb" }));
@@ -310,13 +323,18 @@ app.get("/ads.txt", (req, res) => res.sendFile(path.join(__dirname, "public", "a
 app.get("/api/jogos", async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   try {
-    const { categoria, busca } = req.query;
+    const { categoria, busca, plataforma } = req.query;
     const condicoes = ["j.status = 'no_ar'", "j.revisao_status = 'aprovado'"];
     const valores = [];
     if (categoria) { valores.push(categoria); condicoes.push(`j.categoria = $${valores.length}`); }
     if (busca) { valores.push(`%${busca}%`); condicoes.push(`j.nome ILIKE $${valores.length}`); }
+    if (plataforma && ["Navegador", "Windows", "Linux", "Android"].includes(plataforma)) {
+      valores.push(plataforma);
+      condicoes.push(`(EXISTS (SELECT 1 FROM arquivos_jogo aj WHERE aj.jogo_id = j.id AND aj.plataforma = $${valores.length}) OR ($${valores.length} = 'Navegador' AND EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id = j.id AND vv.tipo_arquivo IN ('html','zip'))))`);
+    }
     const r = await db.query(
       `SELECT j.id, j.estudio_id, j.nome, j.descricao, j.categoria, j.como_jogar, j.idade_recomendada, j.controle, j.icone_url, j.banner_url,
+              ARRAY(SELECT DISTINCT x.plataforma FROM (SELECT aj.plataforma FROM arquivos_jogo aj WHERE aj.jogo_id = j.id UNION SELECT 'Navegador' WHERE EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id = j.id AND vv.tipo_arquivo IN ('html','zip'))) x) AS plataformas,
               j.criado_em, e.nome AS estudio,
               (SELECT COUNT(*) FROM curtidas c WHERE c.jogo_id = j.id) AS curtidas,
               (SELECT COUNT(*) FROM plays p WHERE p.jogo_id = j.id AND p.valido) AS plays
@@ -337,7 +355,8 @@ app.get("/api/jogos/:id", async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   try {
     const r = await db.query(
-      `SELECT j.id, j.estudio_id, j.nome, j.descricao, j.categoria, j.como_jogar, j.idade_recomendada, j.controle, j.jogadores, j.tem_som, j.funciona_offline, j.versao_jogo, j.icone_url, j.banner_url,
+      `SELECT j.id, j.estudio_id, j.nome, j.descricao, j.categoria, j.como_jogar, j.idade_recomendada, j.controle, j.jogadores, j.tem_som, j.funciona_offline, j.versao_jogo, j.icone_url, j.banner_url, j.galeria_urls, j.trailer_url,
+              ARRAY(SELECT DISTINCT x.plataforma FROM (SELECT aj.plataforma FROM arquivos_jogo aj WHERE aj.jogo_id = j.id UNION SELECT 'Navegador' WHERE EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id = j.id AND vv.tipo_arquivo IN ('html','zip'))) x) AS plataformas,
               j.status, j.revisao_status, j.revisao_motivo, j.revisado_em, j.criado_em, e.nome AS estudio,
               (SELECT COUNT(*) FROM curtidas c WHERE c.jogo_id = j.id) AS curtidas,
               (SELECT COUNT(*) FROM plays p WHERE p.jogo_id = j.id AND p.valido) AS plays,
@@ -354,6 +373,31 @@ app.get("/api/jogos/:id", async (req, res) => {
     }
     res.json({ jogo: r.rows[0] });
   } catch (erro) { res.status(500).json({ erro: "Não deu para abrir o jogo." }); }
+});
+
+// Arquivos disponíveis para download em cada plataforma.
+app.get("/api/jogos/:id/arquivos", async (req, res) => {
+  const db = bancoOuErro(res); if (!db) return;
+  try {
+    const jogo = await db.query("SELECT status, revisao_status FROM jogos WHERE id = $1", [req.params.id]);
+    if (!jogo.rows[0] || jogo.rows[0].status !== "no_ar" || jogo.rows[0].revisao_status !== "aprovado") return res.status(404).json({ erro: "Jogo não encontrado." });
+    const r = await db.query(`SELECT id, plataforma, nome_arquivo, tamanho_bytes, numero_versao FROM arquivos_jogo WHERE jogo_id = $1 AND ativo = TRUE ORDER BY plataforma, numero_versao DESC, criado_em DESC`, [req.params.id]);
+    res.json({ arquivos: r.rows });
+  } catch (erro) { res.status(500).json({ erro: "Não foi possível listar os downloads." }); }
+});
+
+app.get("/api/jogos/:id/baixar/:arquivoId", async (req, res) => {
+  const db = bancoOuErro(res); if (!db) return;
+  try {
+    const r = await db.query(`SELECT a.nome_arquivo, a.conteudo, a.tipo_mime, j.status, j.revisao_status FROM arquivos_jogo a JOIN jogos j ON j.id = a.jogo_id WHERE a.id = $1 AND a.jogo_id = $2 AND a.ativo = TRUE`, [req.params.arquivoId, req.params.id]);
+    const a = r.rows[0];
+    if (!a || a.status !== "no_ar" || a.revisao_status !== "aprovado") return res.status(404).send("Arquivo não encontrado.");
+    const nomeSeguro = String(a.nome_arquivo || "jogo-download").replace(/[\r\n\"\\]/g, "_");
+    res.setHeader("Content-Type", a.tipo_mime || "application/octet-stream");
+    res.setHeader("Content-Disposition", `attachment; filename="${nomeSeguro}"`);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.send(a.conteudo);
+  } catch (erro) { res.status(500).send("Não foi possível baixar este arquivo."); }
 });
 
 // Jogar: devolve o arquivo da versão atual do jogo. Se o jogo foi
@@ -415,6 +459,7 @@ app.post("/api/jogos/:id/curtir", async (req, res) => {
     await db.query("INSERT INTO curtidas (jogo_id, aparelho) VALUES ($1, $2)", [req.params.id, aparelho]);
     res.json({ curtido: true });
   } catch (erro) { res.status(500).json({ erro: "Não deu para curtir agora." }); }
+});
 });
 
 // Registrar play. SÓ VALE se segundos >= 30. O navegador do jogador
@@ -650,7 +695,7 @@ app.post("/api/estudios/eu/saques", exigirLogin, async (req, res) => {
 });
 
 // ------------------------------------------------------------
-// API — PUBLICAR JOGO (estúdio logado; HTML ou .zip até 45 MB)
+// API — PUBLICAR JOGO (navegador, Windows, Linux e Android)
 // Cada publicação cria uma NOVA VERSÃO e guarda a antiga.
 // ------------------------------------------------------------
 app.post("/api/jogos", exigirLogin, uploadJogo, async (req, res) => {
@@ -679,10 +724,15 @@ app.post("/api/jogos", exigirLogin, uploadJogo, async (req, res) => {
       return res.status(400).json({ erro: "Marque a declaração de que o jogo não tem conteúdo adulto, violento, ilegal, de ódio ou que engane o jogador." });
     }
     const arquivoJogo = (req.files && req.files.arquivo && req.files.arquivo[0]) || (req.files && req.files.arquivo_gerenciador && req.files.arquivo_gerenciador[0]) || null;
-    if (!arquivoJogo) return res.status(400).json({ erro: "Envie o arquivo do jogo (.html ou .zip)." });
-    const tipo = arquivoJogo.originalname.toLowerCase().endsWith(".zip") ? "zip" : "html";
-    // Ícone e banner (opcionais, até 2 MB cada): viram data URL e ficam
-    // guardados nas colunas icone_url e banner_url da tabela jogos.
+    const arquivosPlataforma = [
+      { plataforma: "Windows", campo: "arquivo_windows" },
+      { plataforma: "Linux", campo: "arquivo_linux" },
+      { plataforma: "Android", campo: "arquivo_android" }
+    ].map(x => ({ ...x, arquivo: req.files && req.files[x.campo] && req.files[x.campo][0] })).filter(x => x.arquivo);
+    if (!arquivoJogo && !arquivosPlataforma.length) return res.status(400).json({ erro: "Envie um arquivo de navegador, Windows, Linux ou Android." });
+    const totalArquivos = [arquivoJogo, ...arquivosPlataforma.map(x => x.arquivo)].filter(Boolean).reduce((n, f) => n + f.size, 0);
+    if (totalArquivos > 90 * 1024 * 1024) return res.status(413).json({ erro: "A soma dos arquivos enviados passa de 90 MB. Envie menos plataformas por vez." });
+    const tipo = arquivoJogo ? (arquivoJogo.originalname.toLowerCase().endsWith(".zip") ? "zip" : "html") : null;
     function dataUrlImagem(f) {
       if (!f) return null;
       if (f.size > MAX_IMAGEM_BYTES) return "grande";
@@ -692,38 +742,55 @@ app.post("/api/jogos", exigirLogin, uploadJogo, async (req, res) => {
     if (iconeUrl === "grande") return res.status(400).json({ erro: "O ícone passa de 2 MB. Escolha uma imagem menor." });
     const bannerUrl = dataUrlImagem(req.files && req.files.banner && req.files.banner[0]);
     if (bannerUrl === "grande") return res.status(400).json({ erro: "O banner passa de 2 MB. Escolha uma imagem menor." });
+    const fotosGaleria = (req.files && req.files.galeria) || [];
+    if (fotosGaleria.some(f => f.size > MAX_IMAGEM_BYTES)) return res.status(400).json({ erro: "Cada imagem da galeria pode ter até 2 MB." });
+    const galeriaUrls = fotosGaleria.map(f => "data:" + (f.mimetype || "image/jpeg") + ";base64," + f.buffer.toString("base64"));
+    let trailerUrl = String(req.body.trailer_url || "").trim();
+    if (trailerUrl) {
+      try {
+        const u = new URL(trailerUrl);
+        const host = u.hostname.toLowerCase().replace(/^www\./, "");
+        let videoId = "";
+        if (host === "youtu.be") videoId = u.pathname.split("/").filter(Boolean)[0] || "";
+        else if (host === "youtube.com" || host === "m.youtube.com") videoId = u.searchParams.get("v") || (u.pathname.startsWith("/embed/") || u.pathname.startsWith("/shorts/") ? u.pathname.split("/")[2] : "");
+        if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) throw new Error("invalid");
+        trailerUrl = "https://www.youtube-nocookie.com/embed/" + videoId;
+      } catch (_) { return res.status(400).json({ erro: "Use um link válido de vídeo do YouTube para o trailer." }); }
+    }
     const jogoId = req.body.jogo_id ? Number(req.body.jogo_id) : null;
 
     await db.query("BEGIN");
     let id = jogoId;
     if (id) {
-      // Atualizar jogo que já é meu: só o próprio estúdio (ou a dona) pode.
-      // REVISÃO: atualizar também manda o jogo para revisão de novo.
-      // Ele some da vitrine até a dona aprovar a versão nova.
       const dono = await db.query("SELECT estudio_id FROM jogos WHERE id = $1", [id]);
       if (!dono.rows[0]) { await db.query("ROLLBACK"); return res.status(404).json({ erro: "Jogo não encontrado." }); }
       if (dono.rows[0].estudio_id !== req.estudio.id && req.estudio.email.toLowerCase() !== DONA_EMAIL) {
         await db.query("ROLLBACK"); return res.status(403).json({ erro: "Esse jogo não é do seu estúdio." });
       }
-      await db.query("UPDATE jogos SET nome = $1, descricao = CASE WHEN $2 = '' THEN descricao ELSE $2 END, categoria = $3, como_jogar = CASE WHEN $4 = '' THEN como_jogar ELSE $4 END, idade_recomendada = $5, controle = $6, jogadores = $7, tem_som = $8, funciona_offline = $9, versao_jogo = $10, icone_url = CASE WHEN $11 = '' THEN icone_url ELSE $11 END, banner_url = CASE WHEN $12 = '' THEN banner_url ELSE $12 END, revisao_status = 'em_revisao', revisao_motivo = NULL, revisado_em = NULL, revisado_por = NULL, atualizado_em = now() WHERE id = $13",
-        [nome, descricao, categoria, comoJogar, idade, controle, jogadores, temSom, funcionaOffline, versaoJogo, iconeUrl || "", bannerUrl || "", id]);
+      await db.query("UPDATE jogos SET nome = $1, descricao = CASE WHEN $2 = '' THEN descricao ELSE $2 END, categoria = $3, como_jogar = CASE WHEN $4 = '' THEN como_jogar ELSE $4 END, idade_recomendada = $5, controle = $6, jogadores = $7, tem_som = $8, funciona_offline = $9, versao_jogo = $10, icone_url = CASE WHEN $11 = '' THEN icone_url ELSE $11 END, banner_url = CASE WHEN $12 = '' THEN banner_url ELSE $12 END, galeria_urls = CASE WHEN $13::text[] = '{}' THEN galeria_urls ELSE $13::text[] END, trailer_url = CASE WHEN $14 = '' THEN trailer_url ELSE $14 END, revisao_status = 'em_revisao', revisao_motivo = NULL, revisado_em = NULL, revisado_por = NULL, atualizado_em = now() WHERE id = $15",
+        [nome, descricao, categoria, comoJogar, idade, controle, jogadores, temSom, funcionaOffline, versaoJogo, iconeUrl || "", bannerUrl || "", galeriaUrls, trailerUrl, id]);
     } else {
-      // REVISÃO: jogo novo nasce "em_revisao". Ele NÃO aparece na
-      // vitrine até a dona aprovar, mesmo com status 'no_ar'.
       const novo = await db.query(
-        "INSERT INTO jogos (estudio_id, nome, descricao, categoria, como_jogar, idade_recomendada, controle, jogadores, tem_som, funciona_offline, versao_jogo, icone_url, banner_url, revisao_status) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'em_revisao') RETURNING id",
-        [req.estudio.id, nome, descricao, categoria, comoJogar, idade, controle, jogadores, temSom, funcionaOffline, versaoJogo, iconeUrl, bannerUrl]);
+        "INSERT INTO jogos (estudio_id, nome, descricao, categoria, como_jogar, idade_recomendada, controle, jogadores, tem_som, funciona_offline, versao_jogo, icone_url, banner_url, galeria_urls, trailer_url, revisao_status) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'em_revisao') RETURNING id",
+        [req.estudio.id, nome, descricao, categoria, comoJogar, idade, controle, jogadores, temSom, funcionaOffline, versaoJogo, iconeUrl, bannerUrl, galeriaUrls, trailerUrl]);
       id = novo.rows[0].id;
     }
-    const v = await db.query("SELECT COALESCE(MAX(numero), 0) + 1 AS proximo FROM versoes_jogo WHERE jogo_id = $1", [id]);
-    await db.query(
-      `INSERT INTO versoes_jogo (jogo_id, numero, tipo_arquivo, nome_arquivo, tamanho_bytes, conteudo_html, arquivo_zip)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [id, v.rows[0].proximo, tipo, arquivoJogo.originalname, arquivoJogo.size,
-       tipo === "html" ? arquivoJogo.buffer.toString("utf-8") : null,
-       tipo === "zip" ? arquivoJogo.buffer : null]);
+    const v = await db.query("SELECT GREATEST(COALESCE((SELECT MAX(numero) FROM versoes_jogo WHERE jogo_id = $1), 0), COALESCE((SELECT MAX(numero_versao) FROM arquivos_jogo WHERE jogo_id = $1), 0)) + 1 AS proximo", [id]);
+    const numeroVersao = Number(v.rows[0].proximo);
+    if (arquivoJogo) {
+      await db.query(
+        `INSERT INTO versoes_jogo (jogo_id, numero, tipo_arquivo, nome_arquivo, tamanho_bytes, conteudo_html, arquivo_zip)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [id, numeroVersao, tipo, arquivoJogo.originalname, arquivoJogo.size,
+         tipo === "html" ? arquivoJogo.buffer.toString("utf-8") : null,
+         tipo === "zip" ? arquivoJogo.buffer : null]);
+    }
+    for (const item of arquivosPlataforma) {
+      await db.query(`INSERT INTO arquivos_jogo (jogo_id, plataforma, nome_arquivo, tamanho_bytes, tipo_mime, conteudo, numero_versao) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [id, item.plataforma, item.arquivo.originalname, item.arquivo.size, item.arquivo.mimetype || "application/octet-stream", item.arquivo.buffer, numeroVersao]);
+    }
     await db.query("COMMIT");
-    res.status(201).json({ ok: true, jogo_id: id, versao: v.rows[0].proximo, revisao_status: "em_revisao", aviso: "Seu jogo foi enviado para revisão. Ele aparece na loja depois que a dona aprovar." });
+    res.status(201).json({ ok: true, jogo_id: id, versao: numeroVersao, plataformas: [...(arquivoJogo ? ["Navegador"] : []), ...arquivosPlataforma.map(x => x.plataforma)], revisao_status: "em_revisao", aviso: "Seu jogo foi enviado para revisão. Ele aparece na loja depois que a dona aprovar." });
   } catch (erro) {
     await db.query("ROLLBACK").catch(() => {});
     if (erro.message && erro.message.includes("45")) return res.status(413).json({ erro: "O arquivo passa de 45 MB." });
@@ -731,7 +798,6 @@ app.post("/api/jogos", exigirLogin, uploadJogo, async (req, res) => {
   }
 });
 
-// Erro do upload (arquivo grande demais ou tipo errado).
 app.use((erro, req, res, next) => {
   if (erro && erro.code === "LIMIT_FILE_SIZE") return res.status(413).json({ erro: "O arquivo passa de 45 MB." });
   if (erro && (/Só vale arquivo/.test(erro.message) || /precisam ser imagem/.test(erro.message))) return res.status(400).json({ erro: erro.message });
@@ -762,7 +828,6 @@ app.get("/api/painel/saques", exigirLogin, exigirDona, async (req, res) => {
   } catch (erro) { res.status(500).json({ erro: "Não deu para listar os saques." }); }
 });
 
-// Dona muda o status de um saque (aprovado / pago / recusado).
 app.patch("/api/painel/saques/:id", exigirLogin, exigirDona, async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   const status = String(req.body.status || "");
@@ -774,11 +839,6 @@ app.patch("/api/painel/saques/:id", exigirLogin, exigirDona, async (req, res) =>
   } catch (erro) { res.status(500).json({ erro: "Não deu para atualizar o saque." }); }
 });
 
-// ------------------------------------------------------------
-// REVISÃO DE JOGOS — só a dona aprova ou recusa.
-// ------------------------------------------------------------
-// Lista para a dona: primeiro os jogos esperando revisão, depois
-// os já decididos (aprovados e recusados), do mais novo ao mais velho.
 app.get("/api/painel/revisao", exigirLogin, exigirDona, async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   try {
@@ -794,8 +854,6 @@ app.get("/api/painel/revisao", exigirLogin, exigirDona, async (req, res) => {
   } catch (erro) { res.status(500).json({ erro: "Não deu para listar os jogos em revisão." }); }
 });
 
-// Dona aprova ou recusa um jogo. Recusar exige motivo: o estúdio vê
-// o motivo na tela dele. Aprovar coloca o jogo no ar na hora.
 app.patch("/api/painel/jogos/:id/revisao", exigirLogin, exigirDona, async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   const decisao = String(req.body.decisao || "");
@@ -815,11 +873,6 @@ app.patch("/api/painel/jogos/:id/revisao", exigirLogin, exigirDona, async (req, 
   } catch (erro) { res.status(500).json({ erro: "Não deu para decidir a revisão." }); }
 });
 
-// Dona esconde, tira do ar ou apaga qualquer jogo.
-// ATENÇÃO: colocar um jogo "no_ar" aqui NÃO burla a revisão:
-// a vitrine só mostra jogos com revisao_status = 'aprovado'.
-// Para um jogo em revisão ou recusado aparecer, a dona tem que
-// aprovar na revisão (rota acima).
 app.patch("/api/painel/jogos/:id", exigirLogin, exigirDona, async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   const status = String(req.body.status || "");
