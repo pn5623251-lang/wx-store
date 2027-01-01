@@ -392,6 +392,8 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
 @media(max-width:560px){.wz-card{padding:17px;border-radius:17px}.wz-botoes{display:flex;flex-wrap:wrap}.wz-botoes .btn{flex:1;min-width:120px}}
 
 .wz-preview{margin-top:16px;padding:12px;border:1px solid #3b4963;border-radius:16px;background:#0a1020}.wz-preview-topo{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.wz-preview iframe{margin-top:10px}
+
+.wz-campo-grupo{padding:15px 0;border-top:1px solid #2c3549}.wz-campo-titulo{font-size:15px;font-weight:750;line-height:1.45;color:#f1f5f9;margin-bottom:7px}.wz-campo-grupo:first-of-type{border-top:0}.wz-campo-grupo .wz-rotulo{margin-top:10px}
 </style>
 </head>
 <body>
@@ -1199,21 +1201,27 @@ function wzRender(w){
       +'<button class="btn verde grande" id="wz-enviar-'+w.id+'" onclick="wzEnviar(\''+w.id+'\')">'+esc(w.cfg.botaoFinal)+'</button></div></div>';
     return;
   }
-  const p=w.cfg.passos[w.passo];
-  const n=w.passo+1;
-  const pct=Math.round(n/total*100);
-  el.innerHTML='<div class="wz-card">'
-    +'<div class="wz-barra"><div class="wz-preenchimento" style="width:'+pct+'%"></div></div>'
-    +'<div class="wz-contagem">Pergunta '+n+' de '+total+'</div>'
-    +'<h2 class="wz-numero">Pergunta '+n+'</h2>'
-    +'<p class="wz-pergunta">'+esc(p.pergunta)+'</p>'
+  const inicio=w.passo;
+  const fim=Math.min(inicio+3,total);
+  const pct=Math.round(fim/total*100);
+  const campos=w.cfg.passos.slice(inicio,fim).map((p,i)=>
+    '<section class="wz-campo-grupo"><div class="wz-campo-titulo">'+(inicio+i+1)+'. '+esc(p.pergunta)+'</div>'
     +wzCampoHtml(p,w)
     +(p.ajuda?'<p class="campo-ajuda">'+esc(p.ajuda)+'</p>':"")
+    +'</section>'
+  ).join("");
+  el.innerHTML='<div class="wz-card">'
+    +'<div class="wz-barra"><div class="wz-preenchimento" style="width:'+pct+'%"></div></div>'
+    +'<div class="wz-contagem">Etapa '+(Math.floor(inicio/3)+1)+' · '+fim+' de '+total+' perguntas</div>'
+    +'<h2 class="wz-numero">'+(w.id==="criar"?"Dados do estúdio":"Detalhes do jogo")+'</h2>'
+    +'<p class="wz-pergunta">Preencha os campos abaixo. Você pode revisar tudo antes de enviar.</p>'
+    +campos
     +'<p class="wz-erro" id="wz-erro-'+w.id+'"></p>'
     +'<div class="wz-botoes"><button class="btn escuro" onclick="wzVoltar(\''+w.id+'\')">Voltar</button>'
-    +'<button class="btn verde" onclick="wzProximo(\''+w.id+'\')">Próximo</button></div></div>';
-  const campo=document.getElementById("wz-"+w.id+"-"+p.id);
-  if(campo&&(p.tipo==="texto"||p.tipo==="email"||p.tipo==="tel"||p.tipo==="numero"||p.tipo==="senha"||p.tipo==="textarea"))campo.focus();
+    +'<button class="btn verde" onclick="wzProximo(\''+w.id+'\')">Continuar</button></div></div>';
+  const primeiro=w.cfg.passos[inicio];
+  const campo=document.getElementById("wz-"+w.id+"-"+primeiro.id);
+  if(campo&&(primeiro.tipo==="texto"||primeiro.tipo==="email"||primeiro.tipo==="tel"||primeiro.tipo==="numero"||primeiro.tipo==="senha"||primeiro.tipo==="textarea"))campo.focus();
 }
 function wzLerPasso(w,p){
   const base="wz-"+w.id+"-";
@@ -1271,19 +1279,25 @@ function wzProximo(id){
   const w=_wizards[id];if(!w||w.enviando)return;
   if(w.passo===-1){w.passo=0;wzRender(w);return;}
   if(w.passo<w.cfg.passos.length){
-    const p=w.cfg.passos[w.passo];
-    wzLerPasso(w,p);
-    const erro=p.validar?p.validar(w):"";
-    if(erro){wzMostrarErro(w,erro);return;}
-    w.passo++;
+    const fim=Math.min(w.passo+3,w.cfg.passos.length);
+    for(let i=w.passo;i<fim;i++){
+      const p=w.cfg.passos[i];
+      wzLerPasso(w,p);
+      const erro=p.validar?p.validar(w):"";
+      if(erro){wzMostrarErro(w,erro);return;}
+    }
+    w.passo=fim;
     wzRender(w);
   }
 }
 function wzVoltar(id){
   const w=_wizards[id];if(!w||w.enviando)return;
   if(w.passo===-1){voltarParaEstudio();return;}
-  if(w.passo<w.cfg.passos.length)wzLerPasso(w,w.cfg.passos[w.passo]);
-  w.passo--;
+  if(w.passo<w.cfg.passos.length){
+    const inicio=Math.max(0,w.passo-3);
+    for(let i=inicio;i<w.passo;i++)wzLerPasso(w,w.cfg.passos[i]);
+  }
+  w.passo=Math.max(-1,w.passo-3);
   wzRender(w);
 }
 async function wzEnviar(id){
