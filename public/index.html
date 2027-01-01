@@ -390,6 +390,8 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
 .wz-check{display:flex;gap:10px;align-items:flex-start;background:#0c1220;border:1px solid #30394e;border-radius:12px;padding:14px;line-height:1.5}
 .wz-arquivo-nome{font-size:13px;color:#a9c9ff;margin:7px 0}
 @media(max-width:560px){.wz-card{padding:17px;border-radius:17px}.wz-botoes{display:flex;flex-wrap:wrap}.wz-botoes .btn{flex:1;min-width:120px}}
+
+.wz-preview{margin-top:16px;padding:12px;border:1px solid #3b4963;border-radius:16px;background:#0a1020}.wz-preview-topo{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.wz-preview iframe{margin-top:10px}
 </style>
 </head>
 <body>
@@ -1164,7 +1166,9 @@ function wzCampoHtml(p,w){
     return '<div class="wz-rotulo">ARQUIVO DO JOGO (.HTML OU .ZIP) <span class="obr">(obrigatório)</span></div>'
       +'<input type="file" id="'+base+'arquivo" accept=".html,.zip" onchange="wzArquivo(\''+w.id+'\',\'arquivo\',this)">'+n1
       +'<div class="wz-rotulo">OU PELO GERENCIADOR DE ARQUIVOS</div>'
-      +'<input type="file" id="'+base+'arquivo_gerenciador" onchange="wzArquivo(\''+w.id+'\',\'arquivo_gerenciador\',this)">'+n2;
+      +'<input type="file" id="'+base+'arquivo_gerenciador" onchange="wzArquivo(\''+w.id+'\',\'arquivo_gerenciador\',this)">'+n2
+      +'<button type="button" class="btn azul" onclick="wzTestar(\''+w.id+'\')">TESTAR JOGO</button>'
+      +'<div id="wz-preview-'+w.id+'" class="wz-preview" hidden></div>';
   }
   const tipoHtml={texto:"text",email:"email",tel:"tel",senha:"password",numero:"number"}[p.tipo]||"text";
   return rotulo+'<input type="'+tipoHtml+'" id="'+base+p.id+'" value="'+esc(val)+'" placeholder="'+esc(p.placeholder||"")+'"'+(p.tipo==="numero"?' min="1" max="120"':"")+(p.tipo==="email"?' autocomplete="email"':"")+(p.tipo==="senha"?' autocomplete="new-password"':"")+(p.tipo==="tel"?' autocomplete="tel"':"")+'>';
@@ -1243,6 +1247,21 @@ function wzArquivo(wid,campo,input){
     if(!alvo){alvo=document.createElement("div");alvo.className="wz-arquivo-nome";input.parentNode.insertBefore(alvo,input.nextSibling);}
     alvo.textContent="Escolhido: "+input.files[0].name;
   }
+}
+function wzTestar(id){
+  const w=_wizards[id];if(!w)return;
+  const f=w.arquivos.arquivo||w.arquivos.arquivo_gerenciador;
+  const area=document.getElementById("wz-preview-"+id);
+  if(!f){wzMostrarErro(w,"Escolha primeiro o arquivo .html do jogo para testar.");return;}
+  if(!String(f.name||"").toLowerCase().endsWith(".html")){wzMostrarErro(w,"A prévia rápida funciona com arquivo .html. Para testar um .zip, extraia o projeto e selecione o index.html.");return;}
+  if(!area)return;
+  area.hidden=false;
+  area.innerHTML='<div class="wz-preview-topo"><b>Prévia do jogo</b><button type="button" class="btn escuro" onclick="document.getElementById(\'wz-preview-'+id+'\').hidden=true">Fechar teste</button></div><p class="campo-ajuda">O jogo está rodando em uma área isolada desta página.</p><iframe title="Prévia do jogo" sandbox="allow-scripts" style="display:block;width:100%;height: min(70vh,560px);min-height:320px;border:1px solid #52617e;border-radius:14px;background:#fff"></iframe>';
+  const frame=area.querySelector("iframe");
+  const reader=new FileReader();
+  reader.onload=()=>{const blob=new Blob([reader.result],{type:"text/html"});frame.src=URL.createObjectURL(blob);};
+  reader.onerror=()=>{area.innerHTML+="<p>Não foi possível abrir a prévia deste arquivo.</p>";};
+  reader.readAsText(f);
 }
 function wzMostrarErro(w,msg){
   const el=document.getElementById("wz-erro-"+w.id);
