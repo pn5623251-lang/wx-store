@@ -189,9 +189,9 @@ h2.sec svg.ic{width:24px;height:24px;color:#22c55e}
 .detalhe-acao.icone{font-size:25px;line-height:1}
 .detalhe-acao.curtido{color:#ff354f;background:#321c23;border-color:rgba(255,53,79,.45)}
 .detalhe-acao.convidar{background:#343840}
-.detalhe-acoes .menu3{position:static}
+.detalhe-acoes .menu3{position:relative}
 .detalhe-acoes .menu3>button{width:100%;height:52px;border-radius:13px;font-size:25px;padding:0}
-.detalhe-acoes .menu3 .lista{top:auto;right:auto;margin-top:5px}
+.detalhe-acoes .menu3 .lista{top:55px;right:0;margin-top:0}
 .detalhe-midias{margin:18px 0 20px}
 .detalhe-midias h3{margin:18px 0 9px}
 .detalhe-galeria{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
@@ -1409,7 +1409,7 @@ const WZ_JOGO={
     {id:"versao_jogo",rotulo:"Versão do jogo",pergunta:"Qual é a versão do jogo?",tipo:"texto",placeholder:"Ex.: 1.0",padrao:"1.0"},
     {id:"arquivo",rotulo:"Arquivo do jogo",pergunta:"Qual é o arquivo do jogo?",tipo:"arquivos",obrigatorio:true,ajuda:"Só vale .html ou .zip, até 45 MB. A segunda opção abre o gerenciador de arquivos do celular.",validar:(w)=>{const a=w.arquivos.arquivo,b=w.arquivos.arquivo_gerenciador;if(!a&&!b)return "Escolha o arquivo do jogo (.html ou .zip), na primeira opção ou no gerenciador de arquivos.";for(const f of [a,b]){if(f){const nm=(f.name||"").toLowerCase();if(!nm.endsWith(".html")&&!nm.endsWith(".zip"))return "Só vale arquivo .html ou .zip.";}}return "";}},
     {id:"icone",rotulo:"Ícone do jogo",pergunta:"Escolha o ícone do jogo.",tipo:"file",ajuda:"Aparece na vitrine e no detalhe do jogo. Até 2 MB.",validar:(w)=>{const f=w.arquivos.icone;return (f&&f.size>2*1024*1024)?"O ícone passa de 2 MB. Escolha uma imagem menor.":"";}},
-    {id:"banner",rotulo:"Imagens e trailer",pergunta:"Adicione materiais para apresentar seu jogo.",tipo:"midia",ajuda:"Tudo opcional. Banner até 2 MB e até 5 imagens de galeria, cada uma até 2 MB.",validar:(w)=>{const f=w.arquivos.banner;const g=w.arquivos.galeria||[];if(f&&f.size>2*1024*1024)return "O banner passa de 2 MB.";if(g.length>5)return "Escolha no máximo 5 imagens.";if(g.some(x=>x.size>2*1024*1024))return "Cada imagem da galeria pode ter até 2 MB.";return ""; }},
+    {id:"banner",rotulo:"Imagens e trailer",pergunta:"Adicione materiais para apresentar seu jogo.",tipo:"midia",ajuda:"Tudo opcional. Banner até 2 MB, até 5 imagens de galeria (2 MB cada) e trailer do YouTube com duração máxima recomendada de 2 minutos.",validar:(w)=>{const f=w.arquivos.banner;const g=w.arquivos.galeria||[];if(f&&f.size>2*1024*1024)return "O banner passa de 2 MB.";if(g.length>5)return "Escolha no máximo 5 imagens.";if(g.some(x=>x.size>2*1024*1024))return "Cada imagem da galeria pode ter até 2 MB.";return ""; }},
     {id:"declaracao_direito",rotulo:"Declaração de direito",pergunta:"O jogo é seu?",tipo:"checkbox",texto:"Declaro que este jogo é meu, ou que eu tenho o direito de publicar ele, e que ele não copia o jogo de outra pessoa.",obrigatorio:true,validar:(w)=>w.valores.declaracao_direito?"":"Para publicar o jogo, marque a declaração de que o jogo é seu, ou que você tem o direito de publicar ele, e que ele não copia o jogo de outra pessoa."},
     {id:"declaracao_conteudo",rotulo:"Declaração de conteúdo",pergunta:"O jogo é seguro para todo mundo?",tipo:"checkbox",texto:"Declaro que este jogo não tem conteúdo adulto, violento, ilegal, de ódio ou que engane o jogador.",obrigatorio:true,validar:(w)=>w.valores.declaracao_conteudo?"":"Para publicar o jogo, marque a declaração de que o jogo não tem conteúdo adulto, violento, ilegal, de ódio ou que engane o jogador."},
     {id:"aceito_termos",rotulo:"Termos de Uso",pergunta:"Para publicar o jogo, leia e aceite os Termos de Uso e a Política de Privacidade.",tipo:"checkbox",textoHtml:TERMOS_HTML,obrigatorio:true,validar:(w)=>w.valores.aceito_termos?"":"Para publicar o jogo, marque que você leu e aceitou os Termos de Uso e a Política de Privacidade."}
