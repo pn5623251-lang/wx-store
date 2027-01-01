@@ -451,6 +451,16 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
   .inicio-acoes>.btn{height:100%}
   .inicio-acoes-sec{grid-template-columns:1fr 1fr}
 }
+
+/* Navegação do estúdio em ícones compactos */
+.abas-icones{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;padding:7px;background:#1b1d22;border:1px solid var(--line);border-radius:16px;margin:10px 0 14px}
+.abas-icones:has(button:nth-child(6)){grid-template-columns:repeat(6,minmax(0,1fr))}
+.abas-icones .aba-icone{height:49px;min-width:0;display:flex;align-items:center;justify-content:center;border-radius:11px;background:#292c33;color:#c4c9d2;border:1px solid transparent;transition:background .15s,border-color .15s,transform .12s}
+.abas-icones .aba-icone svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.abas-icones .aba-icone.ativo{background:#263b30;color:#86efac;border-color:rgba(34,197,94,.38)}
+.abas-icones .aba-icone.publicar{background:#176b3b;color:#fff}
+.abas-icones .aba-icone:active{transform:scale(.94)}
+@media(max-width:360px){.abas-icones{gap:5px;padding:5px}.abas-icones .aba-icone{height:45px}.abas-icones .aba-icone svg{width:20px;height:20px}}
 </style>
 </head>
 <body>
@@ -1603,14 +1613,14 @@ async function carregarComissaoPainel(){
 function renderPainel(area,estudio){
   const ehDona=estudio.email.toLowerCase()==="wxgames.oficial@gmail.com";
   area.innerHTML=
-    '<div class="pilula abas">'
-    +'<button onclick="mostrarPublicarJogo()">Publicar</button>'
-    +'<button class="ativo" id="aba-jogos-btn" onclick="abaEstudio(\'jogos\',this)">Jogos (…)</button>'
-    +'<button onclick="abaEstudio(\'numeros\',this)">Números</button>'
-    +'<button onclick="abaEstudio(\'comissao\',this)">Comissão</button>'
-    +'<button onclick="abaEstudio(\'ajustes\',this)">Ajustes</button>'
-    +(ehDona?'<button onclick="abaEstudio(\'dona\',this);carregarDona()">Painel da dona</button>':'')
-    +'</div>'
+    '<nav class="abas-icones" aria-label="Navegação do estúdio">'
+    +'<button class="aba-icone publicar" type="button" title="Publicar jogo" aria-label="Publicar jogo" onclick="mostrarPublicarJogo()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>'
+    +'<button class="aba-icone ativo" type="button" title="Meus jogos" aria-label="Meus jogos" id="aba-jogos-btn" onclick="abaEstudio(\'jogos\',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M8 12h4m-2-2v4m6-2h.01m2 0h.01"/></svg></button>'
+    +'<button class="aba-icone" type="button" title="Números" aria-label="Números" onclick="abaEstudio(\'numeros\',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h17M8 16v-4m5 4V8m5 8V4"/></svg></button>'
+    +'<button class="aba-icone" type="button" title="Comissão" aria-label="Comissão" onclick="abaEstudio(\'comissao\',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5c-.8-.8-1.8-1.2-3.5-1.2-1.8 0-3 .9-3 2.2s1.2 2 3 2.4 3 1 3 2.4-1.3 2.4-3.2 2.4c-1.5 0-2.8-.5-3.6-1.4M12 5v14"/></svg></button>'
+    +'<button class="aba-icone" type="button" title="Ajustes" aria-label="Ajustes" onclick="abaEstudio(\'ajustes\',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.8 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.8-1l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.8-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.8 1l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1 0 2Z"/></svg></button>'
+    +(ehDona?'<button class="aba-icone" type="button" title="Painel da dona" aria-label="Painel da dona" onclick="abaEstudio(\'dona\',this);carregarDona()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 14.5 8l5.5.8-4 3.9 1 5.5-5-2.6-5 2.6 1-5.5-4-3.9L9.5 8 12 3Z"/></svg></button>':'')
+    +'</nav>'
     +'<div class="estudio-topo" style="margin-top:14px"><b>'+esc(estudio.nome)+'</b><span class="selo-dev">PAINEL DO DESENVOLVEDOR</span>'
     +'<p>'+esc(estudio.email)+(estudio.telefone?' · '+esc(estudio.telefone):'')+'</p></div>'
     +'<div class="acoes-estudio">'
