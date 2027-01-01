@@ -1127,7 +1127,7 @@ function wzTextoResumo(p,w){
     return partes.length?partes.join(" · "):"—";
   }
   if(p.tipo==="file")return w.arquivos[p.id]?w.arquivos[p.id].name:"—";
-  if(p.tipo==="galeria")return (w.arquivos.galeria||[]).map(f=>f.name).join(", ")||"—";
+  if(p.tipo==="midia")return ["Banner: "+(w.arquivos.banner?.name||"—"),"Galeria: "+((w.arquivos.galeria||[]).map(f=>f.name).join(", ")||"—"),"Trailer: "+(w.valores.trailer_url||"—")].join(" · ");
   if(p.tipo==="senha")return w.valores[p.id]?"••••••":"—";
   const v=w.valores[p.id];
   return (v===undefined||v==="")?"—":String(v);
@@ -1151,9 +1151,12 @@ function wzCampoHtml(p,w){
     const nomeArq=w.arquivos[p.id]?'<div class="wz-arquivo-nome">Escolhido: '+esc(w.arquivos[p.id].name)+'</div>':"";
     return rotulo+'<input type="file" id="'+base+p.id+'" accept="image/*" onchange="wzArquivo(\''+w.id+'\',\''+p.id+'\',this)">'+nomeArq;
   }
-  if(p.tipo==="galeria"){
-    const nomes=(w.arquivos.galeria||[]).map(f=>'<div class="wz-arquivo-nome">✓ '+esc(f.name)+'</div>').join("");
-    return rotulo+'<input type="file" id="'+base+p.id+'" accept="image/*" multiple onchange="wzArquivo(\''+w.id+'\',\''+p.id+'\',this)">'+nomes;
+  if(p.tipo==="midia"){
+    const banner=w.arquivos.banner?'<div class="wz-arquivo-nome">✓ '+esc(w.arquivos.banner.name)+'</div>':"";
+    const fotos=(w.arquivos.galeria||[]).map(f=>'<div class="wz-arquivo-nome">✓ '+esc(f.name)+'</div>').join("");
+    return '<div class="wz-rotulo">Banner do jogo (opcional)</div><input type="file" id="'+base+'banner" accept="image/*" onchange="wzArquivo(\''+w.id+'\',\'banner\',this)">'+banner
+      +'<div class="wz-rotulo">Galeria — até 5 imagens (opcional)</div><input type="file" id="'+base+'galeria" accept="image/*" multiple onchange="wzArquivo(\''+w.id+'\',\'galeria\',this)">'+fotos
+      +'<div class="wz-rotulo">Trailer do YouTube (opcional)</div><input type="url" id="'+base+'trailer_url" value="'+esc(w.valores.trailer_url||"")+'" placeholder="https://youtu.be/...">';
   }
   if(p.tipo==="arquivos"){
     const n1=w.arquivos.arquivo?'<div class="wz-arquivo-nome">Escolhido: '+esc(w.arquivos.arquivo.name)+'</div>':"";
@@ -1215,7 +1218,8 @@ function wzLerPasso(w,p){
     if(el)w.valores[p.id]=el.checked;
     return;
   }
-  if(p.tipo==="arquivos"||p.tipo==="file"||p.tipo==="galeria")return; // arquivos já vão para w.arquivos no onchange
+  if(p.tipo==="midia"){const trailer=document.getElementById("wz-"+w.id+"-trailer_url");if(trailer)w.valores.trailer_url=String(trailer.value||"").trim();return;}
+  if(p.tipo==="arquivos"||p.tipo==="file")return; // arquivos já vão para w.arquivos no onchange
   const el=document.getElementById(base+p.id);
   if(!el)return;
   w.valores[p.id]=p.tipo==="senha"?String(el.value||""):String(el.value||"").trim();
@@ -1330,9 +1334,7 @@ const WZ_JOGO={
     {id:"versao_jogo",rotulo:"Versão do jogo",pergunta:"Qual é a versão do jogo?",tipo:"texto",placeholder:"Ex.: 1.0",padrao:"1.0"},
     {id:"arquivo",rotulo:"Arquivo do jogo",pergunta:"Qual é o arquivo do jogo?",tipo:"arquivos",obrigatorio:true,ajuda:"Só vale .html ou .zip, até 45 MB. A segunda opção abre o gerenciador de arquivos do celular.",validar:(w)=>{const a=w.arquivos.arquivo,b=w.arquivos.arquivo_gerenciador;if(!a&&!b)return "Escolha o arquivo do jogo (.html ou .zip), na primeira opção ou no gerenciador de arquivos.";for(const f of [a,b]){if(f){const nm=(f.name||"").toLowerCase();if(!nm.endsWith(".html")&&!nm.endsWith(".zip"))return "Só vale arquivo .html ou .zip.";}}return "";}},
     {id:"icone",rotulo:"Ícone do jogo",pergunta:"Escolha o ícone do jogo.",tipo:"file",ajuda:"Aparece na vitrine e no detalhe do jogo. Até 2 MB.",validar:(w)=>{const f=w.arquivos.icone;return (f&&f.size>2*1024*1024)?"O ícone passa de 2 MB. Escolha uma imagem menor.":"";}},
-    {id:"banner",rotulo:"Banner do jogo",pergunta:"Escolha o banner do jogo.",tipo:"file",ajuda:"Aparece no topo da página do jogo. Até 2 MB.",validar:(w)=>{const f=w.arquivos.banner;return (f&&f.size>2*1024*1024)?"O banner passa de 2 MB. Escolha uma imagem menor.":"";}},
-    {id:"galeria",rotulo:"Galeria de imagens",pergunta:"Adicione fotos do seu jogo.",tipo:"galeria",ajuda:"Opcional. Até 5 imagens, com no máximo 2 MB cada."},
-    {id:"trailer_url",rotulo:"Trailer do jogo (YouTube)",pergunta:"Tem um trailer para mostrar?",tipo:"texto",placeholder:"https://youtu.be/...",ajuda:"Opcional. Cole o link de um vídeo do YouTube."},
+    {id:"banner",rotulo:"Imagens e trailer",pergunta:"Adicione materiais para apresentar seu jogo.",tipo:"midia",ajuda:"Tudo opcional. Banner até 2 MB e até 5 imagens de galeria, cada uma até 2 MB.",validar:(w)=>{const f=w.arquivos.banner;const g=w.arquivos.galeria||[];if(f&&f.size>2*1024*1024)return "O banner passa de 2 MB.";if(g.length>5)return "Escolha no máximo 5 imagens.";if(g.some(x=>x.size>2*1024*1024))return "Cada imagem da galeria pode ter até 2 MB.";return ""; }},
     {id:"declaracao_direito",rotulo:"Declaração de direito",pergunta:"O jogo é seu?",tipo:"checkbox",texto:"Declaro que este jogo é meu, ou que eu tenho o direito de publicar ele, e que ele não copia o jogo de outra pessoa.",obrigatorio:true,validar:(w)=>w.valores.declaracao_direito?"":"Para publicar o jogo, marque a declaração de que o jogo é seu, ou que você tem o direito de publicar ele, e que ele não copia o jogo de outra pessoa."},
     {id:"declaracao_conteudo",rotulo:"Declaração de conteúdo",pergunta:"O jogo é seguro para todo mundo?",tipo:"checkbox",texto:"Declaro que este jogo não tem conteúdo adulto, violento, ilegal, de ódio ou que engane o jogador.",obrigatorio:true,validar:(w)=>w.valores.declaracao_conteudo?"":"Para publicar o jogo, marque a declaração de que o jogo não tem conteúdo adulto, violento, ilegal, de ódio ou que engane o jogador."},
     {id:"aceito_termos",rotulo:"Termos de Uso",pergunta:"Para publicar o jogo, leia e aceite os Termos de Uso e a Política de Privacidade.",tipo:"checkbox",textoHtml:TERMOS_HTML,obrigatorio:true,validar:(w)=>w.valores.aceito_termos?"":"Para publicar o jogo, marque que você leu e aceitou os Termos de Uso e a Política de Privacidade."}
