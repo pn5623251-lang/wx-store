@@ -1017,6 +1017,12 @@ function iniciarJogo(id){
     +'<iframe id="frame-jogo" class="jogo-frame" src="/api/jogos/'+id+'/jogar" title="Jogo" sandbox="allow-scripts allow-forms allow-pointer-lock"></iframe>'
     +'<p id="play-msg">Jogando… o play conta aos 30 segundos.</p>'
     +'<p><small>Se o jogo travar ou demorar muito pra abrir, toca em Recomeçar. Pra virar a tela, vira o celular com a rotação automática ligada.</small></p>';
+  // Leva o jogador diretamente ao jogo assim que toca em "Jogar",
+  // sem exigir uma segunda ação ou que procure o player mais abaixo.
+  requestAnimationFrame(()=>{
+    const areaAtual=document.getElementById("area-jogar");
+    if(areaAtual) areaAtual.scrollIntoView({behavior:"smooth",block:"start"});
+  });
   const frame=document.getElementById("frame-jogo");
   let carregou=false;
   frame.onload=()=>{carregou=true;};
