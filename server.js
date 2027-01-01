@@ -684,8 +684,8 @@ app.post("/api/jogos", exigirLogin, uploadJogo, async (req, res) => {
       return res.status(403).json({ erro: "Para publicar um jogo, aceite os Termos de Uso e a Política de Privacidade. Saia do estúdio e entre de novo marcando a caixinha." });
     }
     if (!nome) return res.status(400).json({ erro: "O jogo precisa de um nome." });
-    if (!descricao && !req.body.jogo_id) return res.status(400).json({ erro: "Escreva uma descrição para o jogo. O Google AdSense exige descrição em cada jogo." });
-    if (!comoJogar && !req.body.jogo_id) return res.status(400).json({ erro: "Explique como se joga, em poucas linhas." });
+    if (!req.body.jogo_id && descricao.length < 60) return res.status(400).json({ erro: "Escreva uma descrição original com pelo menos 60 caracteres." });
+    if (!req.body.jogo_id && comoJogar.length < 20) return res.status(400).json({ erro: "Explique como se joga com pelo menos 20 caracteres." });
     if (String(req.body.declaracao_direito || "") !== "on" && String(req.body.declaracao_direito || "") !== "true") {
       return res.status(400).json({ erro: "Marque a declaração de que o jogo é seu ou que você tem o direito de publicar ele." });
     }
