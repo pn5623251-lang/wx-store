@@ -1131,7 +1131,7 @@ function wzTextoResumo(p,w){
     return partes.length?partes.join(" · "):"—";
   }
   if(p.tipo==="file")return w.arquivos[p.id]?w.arquivos[p.id].name:"—";
-  if(p.tipo==="midia")return ["Banner: "+(w.arquivos.banner?.name||"—"),"Galeria: "+((w.arquivos.galeria||[]).map(f=>f.name).join(", ")||"—"),"Trailer: "+(w.valores.trailer_url||"—")].join(" · ");
+  if(p.tipo==="midia")return ["Banner: "+((w.arquivos.banner?w.arquivos.banner.name:"—")),"Galeria: "+((w.arquivos.galeria||[]).map(f=>f.name).join(", ")||"—"),"Trailer: "+(w.valores.trailer_url||"—")].join(" · ");
   if(p.tipo==="senha")return w.valores[p.id]?"••••••":"—";
   const v=w.valores[p.id];
   return (v===undefined||v==="")?"—":String(v);
