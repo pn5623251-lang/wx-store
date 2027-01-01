@@ -297,6 +297,26 @@ app.get("/privacidade", (req, res) => res.sendFile(path.join(__dirname, "public"
 app.get("/contato", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 app.get("/sobre", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 app.get("/cookies", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
+
+// Sitemap público: páginas institucionais e jogos aprovados que estão no ar.
+app.get("/sitemap.xml", async (req, res) => {
+  const base = "https://wxstore.online";
+  const paginas = ["/", "/sobre", "/contato", "/privacidade", "/cookies", "/termos"];
+  try {
+    if (pool) {
+      const r = await pool.query(
+        "SELECT id FROM jogos WHERE status = 'no_ar' AND revisao_status = 'aprovado' ORDER BY criado_em DESC"
+      );
+      for (const jogo of r.rows) paginas.push("/jogo?jogo=" + encodeURIComponent(jogo.id));
+    }
+  } catch (erro) {
+    console.error("Não foi possível incluir jogos no sitemap:", erro.message);
+  }
+  const urls = paginas.map(p => "<url><loc>" + base + p + "</loc></url>").join("");
+  res.status(200).type("application/xml").send(
+    '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + urls + "</urlset>"
+  );
+});
 // Painel do desenvolvedor: /console abre a loja direto no estúdio.
 app.get("/console", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 // Revisão de jogos: /revisao abre a loja direto no painel da dona,
