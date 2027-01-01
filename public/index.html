@@ -468,6 +468,33 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
 .abas-icones .aba-icone.publicar{background:#176b3b;color:#fff}
 .abas-icones .aba-icone:active{transform:scale(.94)}
 @media(max-width:360px){.abas-icones{gap:5px;padding:5px}.abas-icones .aba-icone{height:45px}.abas-icones .aba-icone svg{width:20px;height:20px}}
+
+/* Formulário de criação de estúdio: página única, minimalista e dark. */
+#view-criar-estudio .pagina-criar{background:#111216!important;border:1px solid #292c33!important;color:#f4f4f5!important}
+#view-criar-estudio .pagina-criar h2,#view-criar-estudio .pagina-criar h3{color:#f8fafc!important}
+#view-criar-estudio .pagina-criar p{color:#a8aeb9!important}
+#view-criar-estudio #criar-area{background:transparent!important;border:0!important;padding:0!important}
+#view-criar-estudio .wz-formulario-completo{background:#1b1d22;border:1px solid #30333b;border-radius:18px;padding:18px;box-shadow:none;color:#f4f4f5}
+#view-criar-estudio .wz-form-topo{padding-bottom:16px;border-bottom:1px solid #30333b;margin-bottom:4px}
+#view-criar-estudio .wz-form-etiqueta{display:block;color:#9ca3af;font-size:10px;font-weight:800;letter-spacing:.12em;margin-bottom:10px}
+#view-criar-estudio .wz-formulario-completo .wz-numero{font-size:26px;margin:0 0 8px;color:#fff}
+#view-criar-estudio .wz-formulario-completo .wz-pergunta{font-size:14px;color:#a8aeb9;margin:0}
+#view-criar-estudio .wz-secao{padding:18px 0 4px;border-bottom:1px solid #30333b}
+#view-criar-estudio .wz-secao:last-of-type{border-bottom:0}
+#view-criar-estudio .wz-secao-topo{margin-bottom:14px}
+#view-criar-estudio .wz-secao-topo h3{font-size:14px;letter-spacing:.02em;text-transform:none;margin:0 0 3px;color:#f4f4f5}
+#view-criar-estudio .wz-secao-topo p{font-size:12px;margin:0;color:#9298a3}
+#view-criar-estudio .wz-campo-grupo{padding:10px 0 4px;margin:0}
+#view-criar-estudio .wz-campo-titulo{font-size:14px;font-weight:700;color:#e5e7eb;margin:0 0 8px}
+#view-criar-estudio .wz-formulario-completo .wz-rotulo{font-size:10px;color:#aeb4bf}
+#view-criar-estudio .wz-formulario-completo input:not([type=checkbox]),#view-criar-estudio .wz-formulario-completo select,#view-criar-estudio .wz-formulario-completo textarea{background:#111216;border:1px solid #373b45;border-radius:9px;color:#f8fafc;padding:12px;margin:5px 0 7px;width:100%;font-size:15px}
+#view-criar-estudio .wz-formulario-completo input:focus,#view-criar-estudio .wz-formulario-completo select:focus,#view-criar-estudio .wz-formulario-completo textarea:focus{outline:2px solid rgba(74,222,128,.35);border-color:#4ade80}
+#view-criar-estudio .wz-formulario-completo .campo-ajuda{font-size:12px;color:#9298a3;margin:0 0 5px}
+#view-criar-estudio .wz-formulario-completo .wz-check{display:flex;align-items:flex-start;gap:8px;background:#111216;border:1px solid #373b45;border-radius:9px;padding:12px;color:#d1d5db;font-size:13px;line-height:1.5;text-transform:none;letter-spacing:0;font-weight:500}
+#view-criar-estudio .wz-formulario-completo .wz-check input{flex:none;margin-top:3px}
+#view-criar-estudio .wz-criar-final{width:100%;margin-top:18px;min-height:48px}
+#view-criar-estudio .wz-form-nota{text-align:center;font-size:11px;color:#858b96;margin:9px 0 0}
+@media(min-width:700px){#view-criar-estudio .wz-formulario-completo{padding:26px 30px}#view-criar-estudio .wz-secao{padding-top:22px}}
 </style>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5320233853123040"
      crossorigin="anonymous"></script>
@@ -1282,10 +1309,52 @@ function wzCampoHtml(p,w){
   const tipoHtml={texto:"text",email:"email",tel:"tel",senha:"password",numero:"number"}[p.tipo]||"text";
   return rotulo+'<input type="'+tipoHtml+'" id="'+base+p.id+'" value="'+esc(val)+'" placeholder="'+esc(p.placeholder||"")+'"'+(p.tipo==="numero"?' min="1" max="120"':"")+(p.tipo==="email"?' autocomplete="email"':"")+(p.tipo==="senha"?' autocomplete="new-password"':"")+(p.tipo==="tel"?' autocomplete="tel"':"")+'>';
 }
+function wzEnviarFormularioCriar(){
+  const w=_wizards.criar;
+  if(!w||w.enviando)return;
+  for(const p of w.cfg.passos){
+    wzLerPasso(w,p);
+    if(p.validar){
+      const erro=p.validar(w);
+      if(erro){
+        wzMostrarErro(w,erro);
+        const campo=document.getElementById("wz-criar-"+p.id);
+        if(campo){campo.focus();campo.scrollIntoView({behavior:"smooth",block:"center"});}
+        return;
+      }
+    }
+  }
+  wzEnviar("criar");
+}
 function wzRender(w){
   const el=document.getElementById(w.cfg.el);
   if(!el)return;
   const total=w.cfg.passos.length;
+  if(w.id==="criar"){
+    const secoes=[
+      {titulo:"01 · Identidade do estúdio",descricao:"Como o seu estúdio será apresentado.",inicio:0,fim:6},
+      {titulo:"02 · Equipe e experiência",descricao:"Conte quem está por trás do estúdio.",inicio:6,fim:9},
+      {titulo:"03 · Conta e confirmação",descricao:"Defina o acesso e leia as condições.",inicio:9,fim:13}
+    ];
+    const htmlSecoes=secoes.map(sec=>{
+      const campos=w.cfg.passos.slice(sec.inicio,sec.fim).map((p,i)=>
+        '<section class="wz-campo-grupo"><div class="wz-campo-titulo">'+(sec.inicio+i+1)+'. '+esc(p.pergunta)+'</div>'
+        +wzCampoHtml(p,w)
+        +(p.ajuda?'<p class="campo-ajuda">'+esc(p.ajuda)+'</p>':"")
+        +'</section>'
+      ).join("");
+      return '<section class="wz-secao"><div class="wz-secao-topo"><h3>'+sec.titulo+'</h3><p>'+sec.descricao+'</p></div>'+campos+'</section>';
+    }).join("");
+    el.innerHTML='<div class="wz-card wz-formulario-completo">'
+      +'<div class="wz-form-topo"><span class="wz-form-etiqueta">WX STORE · ÁREA DE DESENVOLVEDORES</span>'
+      +'<h2 class="wz-numero">Criar estúdio</h2>'
+      +'<p class="wz-pergunta">Preencha as 13 perguntas abaixo para criar sua conta de desenvolvedor.</p></div>'
+      +htmlSecoes
+      +'<p class="wz-erro" id="wz-erro-criar" role="alert"></p>'
+      +'<button type="button" class="btn verde grande wz-criar-final" id="wz-enviar-criar" onclick="wzEnviarFormularioCriar()">Criar estúdio</button>'
+      +'<p class="wz-form-nota">Revise as informações antes de criar sua conta.</p></div>';
+    return;
+  }
   if(w.passo===-1){
     el.innerHTML='<div class="wz-card">'
       +'<h2 class="wz-numero">'+esc(w.cfg.intro.titulo)+'</h2>'
@@ -1320,15 +1389,12 @@ function wzRender(w){
   el.innerHTML='<div class="wz-card">'
     +'<div class="wz-barra"><div class="wz-preenchimento" style="width:'+pct+'%"></div></div>'
     +'<div class="wz-contagem">Etapa '+(Math.floor(inicio/3)+1)+' · '+fim+' de '+total+' perguntas</div>'
-    +'<h2 class="wz-numero">'+(w.id==="criar"?"Dados do estúdio":"Detalhes do jogo")+'</h2>'
+    +'<h2 class="wz-numero">Detalhes do jogo</h2>'
     +'<p class="wz-pergunta">Preencha os campos abaixo. Você pode revisar tudo antes de enviar.</p>'
     +campos
     +'<p class="wz-erro" id="wz-erro-'+w.id+'"></p>'
     +'<div class="wz-botoes"><button class="btn escuro" onclick="wzVoltar(\''+w.id+'\')">Voltar</button>'
     +'<button class="btn verde" onclick="wzProximo(\''+w.id+'\')">Continuar</button></div></div>';
-  const primeiro=w.cfg.passos[inicio];
-  const campo=document.getElementById("wz-"+w.id+"-"+primeiro.id);
-  if(campo&&(primeiro.tipo==="texto"||primeiro.tipo==="email"||primeiro.tipo==="tel"||primeiro.tipo==="numero"||primeiro.tipo==="senha"||primeiro.tipo==="textarea"))campo.focus();
 }
 function wzLerPasso(w,p){
   const base="wz-"+w.id+"-";
