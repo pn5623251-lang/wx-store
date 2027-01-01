@@ -460,7 +460,6 @@ app.post("/api/jogos/:id/curtir", async (req, res) => {
     res.json({ curtido: true });
   } catch (erro) { res.status(500).json({ erro: "Não deu para curtir agora." }); }
 });
-});
 
 // Registrar play. SÓ VALE se segundos >= 30. O navegador do jogador
 // tem que mandar os segundos jogados de verdade (a página da loja faz isso
