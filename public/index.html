@@ -934,12 +934,12 @@ async function carregarLoja(){
 function urlEmbedYoutube(valor){
   try{
     const u=new URL(String(valor||"").trim());
-    const host=u.hostname.toLowerCase().replace(/^www\\./,"");
+    const host=u.hostname.toLowerCase().replace(/^www\./,"");
     let id="";
     if(host==="youtu.be") id=u.pathname.split("/").filter(Boolean)[0]||"";
     else if(host==="youtube.com"||host==="m.youtube.com"||host==="youtube-nocookie.com"){
       if(u.pathname==="/watch") id=u.searchParams.get("v")||"";
-      else if(/^\\/(embed|shorts)\\//.test(u.pathname)) id=u.pathname.split("/")[2]||"";
+      else if(/^\/(embed|shorts)\//.test(u.pathname)) id=u.pathname.split("/")[2]||"";
     }
     return /^[A-Za-z0-9_-]{11}$/.test(id)?"https://www.youtube-nocookie.com/embed/"+id:"";
   }catch(_){return "";}
@@ -952,7 +952,7 @@ async function carregarDetalhe(){
     const curtiu=curtiuJogo(jogo.id);
     const ehDona=_estudio&&_estudio.email&&_estudio.email.toLowerCase()==="wxgames.oficial@gmail.com";
     const trailerEmbed=urlEmbedYoutube(jogo.trailer_url);
-    const imagensGaleria=Array.isArray(jogo.galeria_urls)?jogo.galeria_urls.filter(url=>/^https?:\\/\\//i.test(String(url||""))):[];
+    const imagensGaleria=Array.isArray(jogo.galeria_urls)?jogo.galeria_urls.filter(url=>/^https?:\/\//i.test(String(url||""))):[];
     document.getElementById("detalhe-conteudo").innerHTML=
       '<div class="detalhe-topo"><div class="menu3"><button onclick="document.getElementById(\'menu-jogo\').hidden=!document.getElementById(\'menu-jogo\').hidden">···</button>'
       +'<div class="lista" id="menu-jogo" hidden>'
