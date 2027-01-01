@@ -12,10 +12,10 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <!-- Google AdSense: o código do AdSense entra aqui (dentro do <head>) SÓ depois que o Google aprovar a loja. Não colar nada aqui antes disso. Anúncios continuam desligados (ADS_ATIVOS = false). O arquivo /ads.txt já existe; troque o ID de exemplo pelo seu ID de editor de verdade depois que criar a conta no AdSense. -->
 <style>
-:root{color-scheme:dark;--bg:#1b1d22;--card:#262a33;--card2:#2e333d;--card3:#1a1c20;--txt:#f4f4f5;--mut:#a8aeb9;--line:rgba(255,255,255,.09);--green:#22c55e;--greenD:#16a34a}
+:root{color-scheme:dark;--bg:#101114;--card:#25272d;--card2:#30333b;--card3:#1b1d22;--txt:#f4f4f5;--mut:#a8aeb9;--line:rgba(255,255,255,.10);--green:#22c55e;--greenD:#16a34a}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
-body{font-family:Inter,"Segoe UI",Archivo,system-ui,-apple-system,sans-serif;background:linear-gradient(180deg,#23262d,var(--bg) 260px);color:var(--txt);line-height:1.55;letter-spacing:-.01em;-webkit-tap-highlight-color:transparent}
+body{font-family:Inter,"Segoe UI",Archivo,system-ui,-apple-system,sans-serif;background:linear-gradient(180deg,#191b20,var(--bg) 300px);color:var(--txt);line-height:1.55;letter-spacing:-.01em;-webkit-tap-highlight-color:transparent}
 button{-webkit-tap-highlight-color:transparent}
 /* Tipografia estilo launcher da Epic Games: títulos bem negritos, maiúsculos, letras mais fechadas; texto corrido limpo */
 h1,h2,h3,.marca-topo,.btn,.pilula button,.ranking h3,.comissao-box .rotulo{font-family:Inter,"Segoe UI",Archivo,system-ui,-apple-system,sans-serif}
@@ -182,6 +182,23 @@ h2.sec svg.ic{width:24px;height:24px;color:#22c55e}
 .detalhe-icone{width:110px;aspect-ratio:3/4;object-fit:cover;border-radius:4px;background:var(--card2)}
 .linha-botoes{display:flex;gap:8px;margin:11px 0}
 .linha-botoes .btn{flex:1}
+#detalhe-conteudo{max-width:900px;margin:0 auto}
+.detalhe-jogar{display:flex;width:100%;min-height:58px;margin:16px 0 9px;border-radius:14px;font-size:18px;font-weight:900;letter-spacing:.06em}
+.detalhe-acoes{display:grid;grid-template-columns:58px 58px minmax(0,1fr);gap:9px;margin:0 0 18px}
+.detalhe-acao{height:52px;min-width:0;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line);border-radius:13px;background:var(--card2);color:var(--txt);font-size:14px;font-weight:800}
+.detalhe-acao.icone{font-size:25px;line-height:1}
+.detalhe-acao.curtido{color:#ff354f;background:#321c23;border-color:rgba(255,53,79,.45)}
+.detalhe-acao.convidar{background:#343840}
+.detalhe-acoes .menu3{position:static}
+.detalhe-acoes .menu3>button{width:100%;height:52px;border-radius:13px;font-size:25px;padding:0}
+.detalhe-acoes .menu3 .lista{top:auto;right:auto;margin-top:5px}
+.detalhe-midias{margin:18px 0 20px}
+.detalhe-midias h3{margin:18px 0 9px}
+.detalhe-galeria{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+.detalhe-galeria img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:13px;background:var(--card2)}
+.detalhe-trailer{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:14px;background:#08090b}
+.detalhe-trailer iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+@media(max-width:380px){.detalhe-acoes{grid-template-columns:52px 52px minmax(0,1fr);gap:7px}.detalhe-acao{height:49px}.detalhe-jogar{min-height:55px}}
 .player-bar{display:flex;gap:6px;margin:10px 0 6px;flex-wrap:wrap}
 .player-bar .btn{flex:1;padding:8px 10px;font-size:13px}
 iframe.jogo-frame{width:100%;height:70vh;border:1px solid var(--line);border-radius:12px;background:#000}
@@ -954,13 +971,6 @@ async function carregarDetalhe(){
     const trailerEmbed=urlEmbedYoutube(jogo.trailer_url);
     const imagensGaleria=Array.isArray(jogo.galeria_urls)?jogo.galeria_urls.filter(url=>/^https?:\/\//i.test(String(url||""))):[];
     document.getElementById("detalhe-conteudo").innerHTML=
-      '<div class="detalhe-topo"><div class="menu3"><button onclick="document.getElementById(\'menu-jogo\').hidden=!document.getElementById(\'menu-jogo\').hidden">···</button>'
-      +'<div class="lista" id="menu-jogo" hidden>'
-      +'<button onclick="compartilhar('+jogo.id+',\''+esc(jogo.nome).replace(/'/g,"")+'\')">Compartilhar</button>'
-      +'<button onclick="convidar('+jogo.id+',\''+esc(jogo.nome).replace(/'/g,"")+'\')">Convidar</button>'
-      +'<button onclick="denunciarJogo('+jogo.id+',\''+esc(jogo.nome).replace(/'/g,"")+'\')">Denunciar</button>'
-      +(ehDona?'<button onclick="ocultarJogo('+jogo.id+')">Ocultar da vitrine</button><button onclick="removerJogo('+jogo.id+')">Remover jogo</button>':'')
-      +'</div></div></div>'
       +(jogo.banner_url?'<img class="detalhe-banner" src="'+esc(jogo.banner_url)+'" alt="">':'')
       +(jogo.icone_url?'<img class="detalhe-icone" src="'+esc(jogo.icone_url)+'" alt="">':'')
       +'<h2 style="margin:12px 0 2px;font-size:26px">'+esc(jogo.nome)+'</h2>'
@@ -968,16 +978,23 @@ async function carregarDetalhe(){
       +'<p style="margin:4px 0 0;color:var(--mut)"><small>Publicado '+new Date(jogo.criado_em).toLocaleDateString("pt-BR")+' · versão '+(jogo.versao_atual||1)+'</small></p>'
       +(jogo.revisao_status&&jogo.revisao_status!=="aprovado"?'<div class="aviso-banco"><b>Revisão: '+(jogo.revisao_status==="recusado"?"Recusado":"Em revisão")+'.</b> '+(jogo.revisao_status==="recusado"?"Este jogo não aparece na vitrine.": "Este jogo ainda não aparece na vitrine.")+(jogo.revisao_motivo?' Motivo: '+esc(jogo.revisao_motivo):'')+'</div>':'')
       +(ehDona&&jogo.revisao_status==="em_revisao"?'<div class="botoes"><button class="btn verde" onclick="aprovarJogo('+jogo.id+')">Aprovar jogo</button><button class="btn escuro" onclick="recusarJogo('+jogo.id+')">Recusar jogo</button></div>':'')
-      +'<div style="margin-top:14px"><button class="btn verde grande" onclick="jogar('+jogo.id+')">Jogar</button></div>'
-      +'<div class="linha-botoes">'
-      +'<button class="btn '+(curtiu?"verde":"escuro")+'" onclick="curtir('+jogo.id+')">Curtir ('+(jogo.curtidas||0)+')</button>'
-      +'<button class="btn roxo" onclick="compartilhar('+jogo.id+',\''+esc(jogo.nome).replace(/'/g,"")+'\')">Compartilhar</button>'
-      +'<button class="btn verde" onclick="convidar('+jogo.id+',\''+esc(jogo.nome).replace(/'/g,"")+'\')">Convidar</button>'
+      +'<button class="btn verde detalhe-jogar" onclick="jogar('+jogo.id+')">JOGAR AGORA</button>'
+      +'<div class="detalhe-acoes">'
+      +'<button class="detalhe-acao icone '+(curtiu?"curtido":"")+'" aria-label="'+(curtiu?"Descurtir":"Curtir")+'" title="'+(curtiu?"Descurtir":"Curtir")+'" onclick="curtir('+jogo.id+')">'+(curtiu?"♥":"♡")+'</button>'
+      +'<div class="menu3"><button class="detalhe-acao icone" aria-label="Mais opções" title="Mais opções" onclick="document.getElementById(\'menu-jogo\').hidden=!document.getElementById(\'menu-jogo\').hidden">···</button>'
+      +'<div class="lista" id="menu-jogo" hidden>'
+      +'<button onclick="compartilhar('+jogo.id+',\''+esc(jogo.nome).replace(/'/g,"")+'\')">Compartilhar</button>'
+      +'<button onclick="denunciarJogo('+jogo.id+',\''+esc(jogo.nome).replace(/'/g,"")+'\')">Denunciar</button>'
+      +(ehDona?'<button onclick="ocultarJogo('+jogo.id+')">Ocultar da vitrine</button><button onclick="removerJogo('+jogo.id+')">Remover jogo</button>':'')
+      +'</div></div>'
+      +'<button class="detalhe-acao convidar" onclick="convidar('+jogo.id+',\''+esc(jogo.nome).replace(/'/g,"")+'\')">Convidar</button>'
+      +'</div>'
+      +'<div class="detalhe-midias">'
+      +(imagensGaleria.length?'<h3>Imagens do jogo</h3><div class="detalhe-galeria">'+imagensGaleria.map(url=>'<img src="'+esc(url)+'" alt="Imagem de '+esc(jogo.nome)+'" loading="lazy">').join("")+'</div>':'')
+      +(trailerEmbed?'<h3>Trailer · até 2 minutos</h3><div class="detalhe-trailer"><iframe src="'+esc(trailerEmbed)+'" title="Trailer de '+esc(jogo.nome)+'" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>':'')
       +'</div>'
       +'<h3>Sobre o jogo</h3><p>'+esc(jogo.descricao||"")+'</p>'
       +(jogo.como_jogar?'<h3>Como se joga</h3><p>'+esc(jogo.como_jogar)+'</p>':'')
-      +(trailerEmbed?'<h3>Trailer</h3><div style="position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:14px;background:#111"><iframe src="'+esc(trailerEmbed)+'" title="Trailer de '+esc(jogo.nome)+'" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>':'')
-      +(imagensGaleria.length?'<h3>Imagens do jogo</h3><div style="display:flex;gap:10px;overflow-x:auto;padding:4px 0 12px;scroll-snap-type:x mandatory">'+imagensGaleria.map(url=>'<img src="'+esc(url)+'" alt="Imagem de '+esc(jogo.nome)+'" loading="lazy" style="width:min(78vw,320px);height:190px;object-fit:cover;border-radius:12px;flex:0 0 auto;scroll-snap-align:start">').join("")+'</div>':'')
       +'<p style="color:var(--mut)"><small>Idade recomendada: '+esc(jogo.idade_recomendada||"Livre")+' · Controle: '+esc(jogo.controle||"Só toque")+' · Jogadores: '+esc(jogo.jogadores||"Só 1 jogador")+' · Som: '+esc(jogo.tem_som||"Sim")+' · Funciona sem internet: '+esc(jogo.funciona_offline||"Não sei")+' · Versão: '+esc(jogo.versao_jogo||"1.0")+'</small></p>';
     const outros=jogos.filter(j=>j.id!==jogo.id).sort((a,b)=>((a.categoria===jogo.categoria)?0:1)-((b.categoria===jogo.categoria)?0:1)).slice(0,12);
     document.getElementById("outros").innerHTML=outros.length?outros.map(cardJogo).join(""):"<p>Sem outros jogos por enquanto.</p>";
@@ -1183,7 +1200,7 @@ function wzCampoHtml(p,w){
     const fotos=(w.arquivos.galeria||[]).map(f=>'<div class="wz-arquivo-nome">✓ '+esc(f.name)+'</div>').join("");
     return '<div class="wz-rotulo">Banner do jogo (opcional)</div><input type="file" id="'+base+'banner" accept="image/*" onchange="wzArquivo(\''+w.id+'\',\'banner\',this)">'+banner
       +'<div class="wz-rotulo">Galeria — até 5 imagens (opcional)</div><input type="file" id="'+base+'galeria" accept="image/*" multiple onchange="wzArquivo(\''+w.id+'\',\'galeria\',this)">'+fotos
-      +'<div class="wz-rotulo">Trailer do YouTube (opcional)</div><input type="url" id="'+base+'trailer_url" value="'+esc(w.valores.trailer_url||"")+'" placeholder="https://youtu.be/...">';
+      +'<div class="wz-rotulo">Trailer do YouTube (até 2 minutos)</div><input type="url" id="'+base+'trailer_url" value="'+esc(w.valores.trailer_url||"")+'" placeholder="https://youtu.be/...">';
   }
   if(p.tipo==="arquivos"){
     const n1=w.arquivos.arquivo?'<div class="wz-arquivo-nome">Escolhido: '+esc(w.arquivos.arquivo.name)+'</div>':"";
