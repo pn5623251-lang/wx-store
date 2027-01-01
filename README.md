@@ -1,181 +1,152 @@
+
 # WX STORE — servidor fora do Muse
 
-Loja de jogos de navegador (antes GameForge), marca WX Games.
-Servidor Node.js + Express + Postgres (Neon), plano grátis.
-Nada aqui publica nada sozinho e nada apaga o site atual no Muse.
+Loja de jogos de navegador e jogos para outras plataformas, marca WX Games.
+
+Servidor Node.js + Express + PostgreSQL (Neon), com hospedagem no Render.
+
+O servidor é independente do Muse. Atualizar este projeto não publica nada sozinho e não apaga o site atual no Muse.
 
 ## O que o servidor faz
 
-- Mostra a loja (`/`), com vitrine, detalhe do jogo (`/jogo?jogo=3`),
-  curtir e jogar.
-- `GET /saude` — responde que está vivo (o Render usa para conferir).
-- API: listar jogos, ver um jogo, curtir, registrar play
-  (só vale depois de 30 segundos de jogo de verdade), criar/entrar
-  no estúdio com o nome do estúdio + senha, publicar jogo (.html ou .zip até
-  45 MB, cada publicação vira uma nova versão e guarda a antiga),
-  ver comissão, pedir saque via Pix.
-- Painel da dona (só `wxgames.oficial@gmail.com`): ver todos os
-  estúdios, esconder/tirar do ar/apagar qualquer jogo, resolver saques.
-- Não existe login com o Google: estúdio só se cria preenchendo o
-  formulário (página própria, fundo azul pastel), e a entrada é com
-  o nome do estúdio + senha. O nome e a senha ficam guardados no
-  servidor (a senha só como código secreto). No telefone, o login só
-  fica guardado se a pessoa aceitar os cookies; sem aceitar, precisa
-  entrar de novo toda vez. Sem aceitar os Termos de Uso, não dá para
-  criar estúdio, entrar nem publicar jogo.
+- Mostra a loja (`/`), com vitrine e páginas de detalhes dos jogos.
+- Permite curtir e jogar jogos de navegador.
+- Permite listar e filtrar jogos por plataforma.
+- Permite consultar arquivos disponíveis para Windows, Linux e Android.
+- `GET /saude` — verifica se o servidor está funcionando.
+- Permite criar e acessar estúdios com nome e senha.
+- Permite publicar jogos de navegador e arquivos para outras plataformas.
+- Cada publicação pode criar uma nova versão, preservando os arquivos anteriores.
+- Permite consultar comissão e solicitar saques via Pix.
+- Painel da dona para administrar estúdios, jogos, revisões e saques.
 
-## Arquivos
+## Plataformas e arquivos
 
-- `server.js` — o servidor inteiro.
-- `schema.sql` — as 8 tabelas do banco (estúdios, jogos, versões,
-  curtidas, plays, comissão, saques, doações). Rode no Neon.
-- `package.json` — dependências: express, pg, bcryptjs, multer.
-- `render.yaml` — o Render cria o serviço sozinho a partir daqui.
-- `.env.example` — exemplo de configuração, sem segredo de verdade.
-- `.gitignore` — impede que `.env` e chave `.pem` subam para o GitHub.
-- `public/index.html` — a página da loja (celular em pé, escura,
-  botão verde de jogar).
+A versão 1.1.0 permite trabalhar com:
 
-## Regras de dinheiro (estão no código)
+- Navegador: arquivos HTML ou ZIP.
+- Windows: arquivos próprios para Windows.
+- Linux: arquivos próprios para Linux.
+- Android: arquivos próprios para Android.
 
-- Comissão: R$ 5,00 a cada 1.000 plays = R$ 0,005 por play válido.
-- Play só vale com 30 segundos ou mais de jogo, e só 1 por aparelho,
-  por jogo, por dia. Mais de 20 plays do mesmo endereço de internet
-  em 1 hora é barrado.
-- A comissão fica "amadurecendo" 7 dias e só depois fica "disponível".
-- Saque mínimo: R$ 20,00 (mude em `SAQUE_MINIMO_CENTAVOS`).
-- Saque NÃO é automático: o estúdio pede, a dona revisa e paga pelo Pix.
+Limites de envio:
+- Até 45 MB por arquivo.
+- Até 90 MB somando os arquivos enviados em uma publicação.
+
+O servidor guarda os arquivos enviados no PostgreSQL, na tabela `arquivos_jogo`.
+
+Também foram adicionados campos para galeria de imagens e trailer dos jogos.
+
+## Arquivos principais
+
+- `server.js` — servidor e rotas da API.
+- `package.json` — dependências e comando de inicialização.
+- `schema.sql` — estrutura inicial do banco de dados.
+- `migrations/20270101_arquivos_por_plataforma.sql` — migração para suporte a arquivos por plataforma, galeria e trailer.
+- `render.yaml` — configuração de implantação no Render.
+- `.env.example` — exemplo de configuração, sem segredos reais.
+- `.gitignore` — impede o envio de arquivos locais e segredos.
+- `public/index.html` — interface da loja.
+- `public/ads.txt` — arquivo de configuração do AdSense.
+- `CHANGELOG.md` — histórico de alterações.
+
+## Banco de dados
+
+### Banco novo
+
+Se estiver criando um banco do zero:
+
+1. Crie o banco no Neon.
+2. Abra o SQL Editor.
+3. Execute o conteúdo completo de `schema.sql`.
+4. Depois, execute a migração `migrations/20270101_arquivos_por_plataforma.sql`.
+
+### Banco que já existe
+
+Se o banco já está funcionando com a versão anterior:
+
+1. Faça um backup.
+2. Execute somente `migrations/20270101_arquivos_por_plataforma.sql`.
+3. Não execute novamente o `schema.sql` inteiro.
+
+## Regras de dinheiro
+
+- Comissão: R$ 5,00 a cada 1.000 plays válidos.
+- Cada play válido corresponde a R$ 0,005.
+- Play só vale após 30 segundos de jogo.
+- Há limites para evitar registros abusivos.
+- A comissão amadurece durante 7 dias antes de ficar disponível.
+- Saque mínimo: R$ 20,00.
+- O saque não é automático: a dona revisa e realiza o pagamento pelo Pix.
 
 ## Testar no computador
 
-1. Copie `.env.example` para `.env` e preencha (sem o banco, só o
-   `/saude` funciona — isso é normal).
-2. Rode `npm install` e depois `npm start`.
-3. Abra `http://localhost:3000` no navegador.
-4. `http://localhost:3000/saude` tem que responder
-   `{"ok":true,"servico":"wx-store",...}`.
+1. Copie `.env.example` para `.env`.
+2. Preencha as configurações necessárias.
+3. Execute `npm install`.
+4. Execute `npm start`.
+5. Abra `http://localhost:3000`.
+6. Teste `http://localhost:3000/saude`.
 
-## Novidades desta versão (29/12/2026)
+Sem a conexão com o banco, algumas funções da loja não funcionarão.
 
-- **Menu arrumado:** agora só um botão da navegação fica marcado por
-  vez. Abrir o Menu marca só "Menu"; fechar volta para "Início".
-  Abrir a Busca marca só "Buscar"; fechar volta para "Início". O
-  menu ganhou um cabeçalho com o ícone da loja e ficou mais bonito,
-  sem mudar os itens.
-- **Ícone do videogame de verdade:** o rodapé e o topo do menu agora
-  mostram a imagem `/icone-192.png` (a foto do controle), em vez de
-  um desenho que podia sumir. Os ícones da navegação nunca ficam
-  invisíveis (branco sobre branco).
-- **Launcher mais vivo:** o título WX STORE tem um brilho verde que
-  passa devagar, a linha verde da vitrine se move, e os cartões dos
-  jogos levantam um pouquinho quando a pessoa passa por cima. O
-  visual continua escuro e minimalista, e o celular em pé não mudou.
-- **`/console`:** abrir `wxstore.online/console` (ou
-  `https://wx-store.onrender.com/console`) abre direto o painel do
-  desenvolvedor (entrar no estúdio com nome + senha).
-- **Descrição do jogo obrigatória:** para publicar um jogo novo, a
-  descrição é obrigatória — o Google AdSense exige descrição em cada
-  jogo. Ao atualizar um jogo já publicado, se a descrição vier vazia,
-  a descrição antiga é mantida.
-- **Anúncios preparados e DESLIGADOS:** os Termos de Uso agora dizem
-  que, ao publicar um jogo, o estúdio autoriza a loja a mostrar
-  anúncios para quem joga — no máximo 2 anúncios a cada 4 jogos
-  diferentes jogados, sempre antes de o jogo começar. O sistema já
-  está no código (`ADS_ATIVOS = false` em `public/index.html`), mas
-  está desligado: sem anúncio de verdade, sem código do AdSense e sem
-  nenhuma tela a mais. O jogo começa normal. Só liga depois que o
-  Google AdSense aprovar a loja.
-- **`ads.txt` (EXEMPLO, não é o ID real):** o arquivo
-  `public/ads.txt` já existe e o servidor responde ele em
-  `/ads.txt`, mas com um ID de exemplo (`pub-0000000000000000`).
-  Depois que criar a conta no AdSense, troque esse ID pelo seu ID
-  de editor de verdade (painel do AdSense > Conta > ID do editor)
-  e cole o arquivo de novo no GitHub. Sem o ID real, o ads.txt
-  não vale para aprovar anúncios. O espaço do código do AdSense
-  no `<head>` da página está marcado em comentário, sem nada ativo.
-  E atenção: só peça a revisão do AdSense depois que a loja tiver
-  jogos publicados — o Google recusa site vazio.
-- **Revisão em no mínimo 6 horas + aviso no painel:** a aprovação
-  de um jogo leva no mínimo 6 horas (escrito na tela de publicar e
-  nos Termos de Uso). Quando a dona aprovar ou recusar, o estúdio
-  fica sabendo dentro da loja, no painel dele ("Seus jogos"), com
-  um aviso no topo e o jogo marcado — sem e-mail nem mensagem fora
-  da loja. Abrir `wxstore.online/revisao` cai direto na lista de
-  revisão da dona.
-- **Correção de sintaxe conferida:** o `index.html` foi conferido
-  linha por linha (`node --check` no JavaScript). As linhas
-  `ocultarJogo` e `mostrarJogo` estão certas, com os dois parênteses.
+## Novidades da versão 1.1.0
 
-## O que atualizar para esta versão funcionar
+- Suporte a arquivos de jogos para Windows, Linux e Android.
+- Filtro de jogos por plataforma.
+- Consulta dos arquivos disponíveis para cada jogo.
+- Download dos arquivos publicados.
+- Controle de versões dos arquivos.
+- Galeria de imagens dos jogos.
+- Campo para trailer.
+- Migração específica para atualizar o banco existente.
 
-No **GitHub** (repositório `wx-store`), colar o conteúdo novo destes arquivos:
-- `server.js` — servidor inteiro (rotas `/console`, `/revisao` e `/ads.txt`).
-- `public/index.html` — a página da loja inteira (carregamento com timeout e "Tentar de novo", link de convite com `?jogar=1`, aviso de decisão da revisão no painel, revisão em 6 horas, espaço do AdSense marcado em comentário no `<head>`).
-- `public/ads.txt` — novo arquivo (ID de exemplo; trocar pelo ID real depois de criar a conta no AdSense).
-- `README.md` — este arquivo.
-- `schema.sql` — **sem mudança nesta versão**, não precisa colar de novo nem rodar nada no Neon.
-- `public/icone-512.png`, `public/icone-192.png`, `public/favicon.png`, `public/icone.svg`, `public/manifest.webmanifest` — sem mudança nesta versão, não precisa subir de novo.
-- `package.json`, `render.yaml`, `.env.example`, `.gitignore` — sem mudança nesta versão, não precisa colar de novo.
+## O que atualizar no GitHub
 
-No **Neon**, não precisa rodar nada nesta versão.
+No repositório `wx-store`, confira os seguintes arquivos:
 
-No **Render**, depois de colar no GitHub: abrir o serviço `wx-store` e tocar em **Manual Deploy**. Não precisa criar variável nova nenhuma.
+- `server.js` — substituir pelo servidor novo.
+- `package.json` — atualizar conforme a versão nova.
+- `README.md` — substituir por este arquivo.
+- `public/index.html` — atualizar a interface da loja.
+- `migrations/20270101_arquivos_por_plataforma.sql` — adicionar a migração.
 
-## Colocar no ar (plano grátis) — ordem certa
+Não substitua o `schema.sql` de um banco existente nem execute seu conteúdo novamente sem necessidade.
 
-1. **Banco primeiro (Neon, grátis):** crie uma conta no Neon, crie um
-   projeto e um banco, copie o `DATABASE_URL` (começa com
-   `postgres://`). No SQL Editor do Neon, cole o `schema.sql` inteiro
-   e rode. Tem que aparecer 8 tabelas.
-2. **Suba o código para o GitHub** (repositório novo, só esta pasta).
-   Confira que o `.env` NÃO subiu.
-3. **Render (grátis):** New → Web Service → escolha o repositório.
-   Nome: `wx-store-servidor`. O `render.yaml` já diz o resto
-   (Free, `npm install`, `npm start`, saúde em `/saude`).
-   Em Environment Variables, coloque:
-   - `DATABASE_URL` — o endereço do Neon (passo 1).
-   - `BASE_URL` — o endereço que o Render der, por exemplo
-     `https://wx-store-servidor.onrender.com`.
-   - `SESSION_SECRET` — o Render já gera uma sozinho (render.yaml).
-   - `DONA_EMAIL` e `SAQUE_MINIMO_CENTAVOS` — já vêm no render.yaml.
-4. Clique em Deploy. Em alguns minutos, abra
-   `https://wx-store-servidor.onrender.com/saude`: tem que responder
-   `{"ok":true,...,"banco":"ok"}`.
-5. **Domínio:** no painel do Render, em Settings → Custom Domain,
-   coloque `wxstore.online` e siga o que o Render pedir para mudar
-   no DNS da Hostinger. Só faça isso depois de conferir que a loja
-   abre no endereço do Render.
+Preserve os arquivos de configuração e imagens que não receberam alterações.
 
-## Limites do plano grátis (para saber antes)
+## Implantação no Render
 
-- Render Free: 750 horas por mês. O servidor dorme após 15 minutos
-  sem visita e acorda em cerca de 1 minuto na próxima visita.
-  Um serviço só, rodando o mês inteiro, cabe nas 750 horas.
-- Neon Free: o banco dorme se ficar sem uso e tem limite de espaço
-  (poucos GB). Os 3 jogos atuais cabem com folga, mas jogo em .zip
-  grande, guardado dentro do banco, enche rápido — no futuro os
-  arquivos vão para um armazenamento de arquivos.
-- Não use o Postgres grátis do Render: ele expira em 30 dias e
-  apaga os dados. Por isso o banco é o Neon.
+Depois de atualizar o GitHub:
 
-## Segredos — regra de ouro
+1. Abra o serviço `wx-store` no Render.
+2. Confira se as variáveis de ambiente estão configuradas.
+3. Use **Manual Deploy → Deploy latest commit**.
+4. Aguarde a implantação.
+5. Teste `/saude`.
+6. Teste a vitrine, os detalhes dos jogos e os downloads.
 
-- `DATABASE_URL` e `SESSION_SECRET` ficam SÓ no Render, em
-  Environment Variables. Nunca no código, nunca no GitHub,
-  nunca por WhatsApp, foto ou chat.
-- Senha de estúdio: só o hash fica no banco. Nem a dona vê a senha
-  de ninguém.
-- Se um segredo vazar, troque ele no Neon/Render e gere outro.
+Não é necessário criar outro serviço se o atual já estiver configurado corretamente.
 
-## O que ainda NÃO faz
+## Limites e cuidados
 
-- Pagamento automático de saque via Pix: a dona paga
-  e confirma na mão, pelo painel.
-- Arquivos de jogo fora do banco (estão guardados dentro do Postgres
-  por enquanto; .zip muito grande pode pesar).
-- E-mail de confirmação: a entrada é só nome do estúdio + senha, sem código.
-- Nome e foto (ícone/banner) do jogo por link: a publicação aceita
-  o arquivo do jogo; ícone e banner ainda precisam ser enviados
-  por link (campo a completar no painel do estúdio).
-- Anúncios de verdade: o sistema está pronto e desligado
-  (`ADS_ATIVOS = false`). Só liga depois da aprovação do AdSense.
+- O Render Free pode suspender o serviço após um período sem acessos.
+- O Neon Free possui limites de armazenamento.
+- Os arquivos de jogos são armazenados no PostgreSQL nesta versão.
+- Arquivos grandes podem consumir rapidamente o espaço disponível.
+- No futuro, pode ser necessário utilizar um armazenamento separado para os arquivos.
+
+## Segredos
+
+- `DATABASE_URL` e `SESSION_SECRET` devem ficar nas variáveis de ambiente do Render.
+- Nunca publique senhas ou segredos no GitHub.
+- Não coloque credenciais reais no `.env.example`.
+- Se algum segredo vazar, gere outro e atualize a configuração.
+
+## O que ainda não faz
+
+- Não realiza pagamentos Pix automaticamente.
+- Não utiliza armazenamento externo para os arquivos dos jogos.
+- Não possui confirmação de e-mail.
+- Não significa que os jogos publicados serão aprovados automaticamente.
+- A integração com anúncios depende da configuração e aprovação do AdSense.
