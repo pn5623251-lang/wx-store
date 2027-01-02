@@ -61,9 +61,9 @@ test("servidor inicia, mantém os endpoints de saúde e exibe a manutenção", a
   assert.equal((await diagnosticoBanco.json()).banco, "nao_configurado");
 
   const pagina = await fetch(base + "/");
-  assert.equal(pagina.status, 503);
-  assert.match(await pagina.text(), /Manutenção em andamento/i);
-  assert.match((await (await fetch(base + "/")).text()), /Estamos preparando novidades/i);
+  assert.equal(pagina.status, 200);
+  assert.match(await pagina.text(), /WX STORE/i);
+  assert.match((await (await fetch(base + "/")).text()), /Carregando os jogos|lista/i);
 
   const jogos = await fetch(base + "/api/jogos");
   assert.equal(jogos.status, 503);
