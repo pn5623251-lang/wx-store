@@ -68,6 +68,11 @@ if (DATABASE_URL) {
   });
   pool.on("error", (erro) => console.error("Erro no banco (conexão perdida):", erro.message));
 }
+const migracaoFormatos = pool
+  ? pool.query("ALTER TABLE versoes_jogo DROP CONSTRAINT IF EXISTS versoes_jogo_tipo_arquivo_check")
+      .then(() => pool.query("ALTER TABLE versoes_jogo ADD CONSTRAINT versoes_jogo_tipo_arquivo_check CHECK (tipo_arquivo IN ('html','zip','windows','android','linux'))"))
+      .catch((erro) => { console.error("Falha ao habilitar formatos executáveis:", erro.message); throw erro; })
+  : Promise.resolve();
 function bancoOuErro(res) {
   if (!pool) {
     res.status(503).json({ erro: "Banco de dados não configurado. Coloque DATABASE_URL nas variáveis do Render." });
@@ -251,7 +256,8 @@ const upload = multer({
     }
     const campo = arquivo.fieldname;
     const extensoes = {
-      arquivo: [".html", ".zip"], arquivo_gerenciador: [".html", ".zip"]
+      arquivo: [".html", ".zip", ".exe", ".apk", ".appimage", ".deb", ".rpm", ".tar.gz"],
+      arquivo_gerenciador: [".html", ".zip", ".exe", ".apk", ".appimage", ".deb", ".rpm", ".tar.gz"]
     };
     const permitidas = extensoes[campo] || [];
     if (permitidas.some(ext => nome.endsWith(ext))) return cb(null, true);
@@ -346,7 +352,12 @@ app.get("/api/jogos", async (req, res) => {
 
     const r = await db.query(
       `SELECT j.id, j.estudio_id, j.nome, j.descricao, j.categoria, j.como_jogar, j.idade_recomendada, j.controle, j.icone_url, j.banner_url,
-              CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id = j.id AND vv.tipo_arquivo IN ('html','zip')) THEN ARRAY['Navegador']::text[] ELSE ARRAY[]::text[] END AS plataformas,
+              ARRAY_REMOVE(ARRAY[
+                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.tipo_arquivo IN ('html','zip')) THEN 'Navegador' END,
+                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.tipo_arquivo='windows') THEN 'Windows' END,
+                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.tipo_arquivo='android') THEN 'Android' END,
+                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.tipo_arquivo='linux') THEN 'Linux' END
+              ], NULL) AS plataformas,
               j.criado_em, e.nome AS estudio,
               (SELECT COUNT(*) FROM curtidas c WHERE c.jogo_id = j.id) AS curtidas,
               (SELECT COUNT(*) FROM plays p WHERE p.jogo_id = j.id AND p.valido) AS plays
@@ -371,7 +382,12 @@ app.get("/api/jogos/:id", async (req, res) => {
   try {
     const r = await db.query(
       `SELECT j.id, j.estudio_id, j.nome, j.descricao, j.categoria, j.como_jogar, j.idade_recomendada, j.controle, j.jogadores, j.tem_som, j.funciona_offline, j.versao_jogo, j.icone_url, j.banner_url, j.galeria_urls, j.trailer_url,
-              CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id = j.id AND vv.tipo_arquivo IN ('html','zip')) THEN ARRAY['Navegador']::text[] ELSE ARRAY[]::text[] END AS plataformas,
+              ARRAY_REMOVE(ARRAY[
+                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.tipo_arquivo IN ('html','zip')) THEN 'Navegador' END,
+                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.tipo_arquivo='windows') THEN 'Windows' END,
+                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.tipo_arquivo='android') THEN 'Android' END,
+                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.tipo_arquivo='linux') THEN 'Linux' END
+              ], NULL) AS plataformas,
               j.status, j.revisao_status, j.revisao_motivo, j.revisado_em, j.criado_em, e.nome AS estudio,
               (SELECT COUNT(*) FROM curtidas c WHERE c.jogo_id = j.id) AS curtidas,
               (SELECT COUNT(*) FROM plays p WHERE p.jogo_id = j.id AND p.valido) AS plays,
@@ -433,6 +449,28 @@ app.get("/api/jogos/:id/jogar", async (req, res) => {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     return res.send(htmlDoZip);
   } catch (erro) { res.status(500).send("Não deu para abrir o jogo."); }
+});
+
+
+// Download de executáveis: só disponibiliza jogos aprovados na vitrine.
+app.get("/api/jogos/:id/baixar", async (req, res) => {
+  const db = bancoOuErro(res); if (!db) return;
+  try {
+    const jr = await db.query("SELECT estudio_id,status,revisao_status FROM jogos WHERE id=$1", [req.params.id]);
+    if (!jr.rows[0]) return res.status(404).send("Jogo não encontrado.");
+    const j = jr.rows[0];
+    if (j.status !== "no_ar" || j.revisao_status !== "aprovado") {
+      const estudio = await estudioDaSessao(req).catch(() => null);
+      if (!estudio || (estudio.id !== j.estudio_id && estudio.email.toLowerCase() !== DONA_EMAIL)) return res.status(404).send("Jogo não encontrado.");
+    }
+    const r = await db.query("SELECT tipo_arquivo,nome_arquivo,arquivo_zip FROM versoes_jogo WHERE jogo_id=$1 ORDER BY numero DESC LIMIT 1", [req.params.id]);
+    if (!r.rows[0] || !["windows","android","linux"].includes(r.rows[0].tipo_arquivo)) return res.status(400).send("Este jogo não é um executável.");
+    const v = r.rows[0], nome = String(v.nome_arquivo || "jogo").replace(/[\\r\\n"]/g, "_");
+    res.setHeader("Content-Type", "application/octet-stream");
+    res.setHeader("Content-Disposition", "attachment; filename=\"" + nome + "\"");
+    res.setHeader("Content-Length", String(v.arquivo_zip ? v.arquivo_zip.length : 0));
+    return res.send(v.arquivo_zip);
+  } catch (erro) { return res.status(500).send("Não foi possível baixar o jogo."); }
 });
 
 // Curtir (ou tirar a curtida). Precisa do código do aparelho.
@@ -714,7 +752,16 @@ app.post("/api/jogos", exigirLogin, uploadJogo, async (req, res) => {
     }
     const arquivoJogo = (req.files && req.files.arquivo && req.files.arquivo[0]) || (req.files && req.files.arquivo_gerenciador && req.files.arquivo_gerenciador[0]) || null;
     if (!arquivoJogo) return res.status(400).json({ erro: "Envie o arquivo HTML ou ZIP do jogo de navegador." });
-    const tipo = arquivoJogo ? (arquivoJogo.originalname.toLowerCase().endsWith(".zip") ? "zip" : "html") : null;
+    const plataforma = String(req.body.plataforma || "navegador").toLowerCase();
+    const permitidosPorPlataforma = {
+      navegador: [[".html","html"],[".zip","zip"]],
+      windows: [[".exe","windows"]],
+      android: [[".apk","android"]],
+      linux: [[".appimage","linux"],[".deb","linux"],[".rpm","linux"],[".tar.gz","linux"],[".zip","linux"]]
+    };
+    if (!permitidosPorPlataforma[plataforma]) return res.status(400).json({ erro: "Escolha uma plataforma válida." });
+    const tipo = (permitidosPorPlataforma[plataforma].find(([ext]) => arquivoJogo.originalname.toLowerCase().endsWith(ext)) || [null,null])[1];
+    if (!tipo) return res.status(400).json({ erro: "O arquivo não corresponde à plataforma escolhida." });
     function dataUrlImagem(f) {
       if (!f) return null;
       if (f.size > MAX_IMAGEM_BYTES) return "grande";
@@ -741,6 +788,7 @@ app.post("/api/jogos", exigirLogin, uploadJogo, async (req, res) => {
     }
     const jogoId = req.body.jogo_id ? Number(req.body.jogo_id) : null;
 
+    await migracaoFormatos;
     await db.query("BEGIN");
     let id = jogoId;
     if (id) {
@@ -765,11 +813,12 @@ app.post("/api/jogos", exigirLogin, uploadJogo, async (req, res) => {
          VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         [id, numeroVersao, tipo, arquivoJogo.originalname, arquivoJogo.size,
          tipo === "html" ? arquivoJogo.buffer.toString("utf-8") : null,
-         tipo === "zip" ? arquivoJogo.buffer : null]);
+         tipo !== "html" ? arquivoJogo.buffer : null]);
     }
 
     await db.query("COMMIT");
-    res.status(201).json({ ok: true, jogo_id: id, versao: numeroVersao, plataformas: ["Navegador"], revisao_status: "em_revisao", aviso: "Seu jogo foi enviado para revisão. Ele aparece na loja depois que a dona aprovar." });
+    const nomePlataforma = {navegador:"Navegador",windows:"Windows",android:"Android",linux:"Linux"}[plataforma];
+    res.status(201).json({ ok: true, jogo_id: id, versao: numeroVersao, plataformas: [nomePlataforma], revisao_status: "em_revisao", aviso: "Seu jogo foi enviado para revisão. Ele aparece na loja depois que a dona aprovar." });
   } catch (erro) {
     await db.query("ROLLBACK").catch(() => {});
     if (erro.message && erro.message.includes("45")) return res.status(413).json({ erro: "O arquivo passa de 45 MB." });
@@ -779,7 +828,7 @@ app.post("/api/jogos", exigirLogin, uploadJogo, async (req, res) => {
 
 app.use((erro, req, res, next) => {
   if (erro && erro.code === "LIMIT_FILE_SIZE") return res.status(413).json({ erro: "O arquivo passa de 45 MB." });
-  if (erro && (/Só vale arquivo/.test(erro.message) || /precisam ser imagem/.test(erro.message))) return res.status(400).json({ erro: erro.message });
+  if (erro && (/Formato de arquivo/.test(erro.message) || /Envie uma imagem válida/.test(erro.message))) return res.status(400).json({ erro: erro.message });
   next(erro);
 });
 
