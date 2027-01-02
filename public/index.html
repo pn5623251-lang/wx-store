@@ -1043,6 +1043,7 @@ async function api(caminho,opcoes){
 }
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function htmlAvisoManutencao(){return '<div class="carrega-erro"><p><b>Área em manutenção</b><br>Não foi possível carregar esta área no momento. Estamos realizando melhorias. Tente novamente mais tarde.</p></div>';}
+function htmlVitrineIndisponivel(){return '<div class="vazio"><b style="color:#fff">A vitrine está sendo atualizada.</b><br>Estamos trabalhando para trazer os jogos de volta. Enquanto isso, conheça a WX STORE e veja como funciona a publicação de jogos.<br><br><button class="btn escuro" onclick="mostrarSobre()">Conhecer a WX STORE</button> <button class="btn escuro" onclick="mostrarContato()">Falar com a equipe</button></div>';}
 function semAcento(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();}
 function desenharQR(){
   const n=25,cel=8,mod=[];
@@ -1254,7 +1255,7 @@ async function carregarLoja(){
       return;
     }catch(e){
       if(tentativa===0){await new Promise(res=>setTimeout(res,2000));continue;}
-      document.getElementById("lista").innerHTML=htmlAvisoManutencao();
+      document.getElementById("lista").innerHTML=htmlVitrineIndisponivel();
     }
   }
 }
