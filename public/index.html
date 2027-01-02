@@ -495,6 +495,76 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
 #view-criar-estudio .wz-criar-final{width:100%;margin-top:18px;min-height:48px}
 #view-criar-estudio .wz-form-nota{text-align:center;font-size:11px;color:#858b96;margin:9px 0 0}
 @media(min-width:700px){#view-criar-estudio .wz-formulario-completo{padding:26px 30px}#view-criar-estudio .wz-secao{padding-top:22px}}
+
+/* Ajustes WX Store: tema escuro neutro nas páginas de criação/publicação. */
+#view-publicar-jogo .pagina-publicar,
+#view-criar-estudio .pagina-criar {
+  background: linear-gradient(180deg,#202226 0%,#181a1e 100%) !important;
+  border: 1px solid #34373d !important;
+  color: #e5e7eb !important;
+}
+#view-publicar-jogo .pagina-publicar h2,
+#view-criar-estudio .pagina-criar h2 { color:#f5f5f5 !important; }
+#view-publicar-jogo .pagina-publicar p,
+#view-criar-estudio .pagina-criar p { color:#b9bec7 !important; }
+#publicar-area,#criar-area {
+  background:#191b1f !important;
+  border:1px solid #34373d !important;
+  border-radius:14px;
+  padding:16px !important;
+}
+#view-publicar-jogo label,#view-criar-estudio label {
+  background:#25282e !important;
+  border:1px solid #3b3f47 !important;
+  color:#e5e7eb !important;
+}
+#view-publicar-jogo label[style],#view-criar-estudio label[style] { color:#e5e7eb !important; }
+#view-publicar-jogo .campo-ajuda,#view-criar-estudio .campo-ajuda { color:#aeb4bf !important; }
+#view-publicar-jogo input,#view-publicar-jogo select,#view-publicar-jogo textarea,
+#view-criar-estudio input,#view-criar-estudio select,#view-criar-estudio textarea {
+  background:#15171b !important;
+  color:#f4f4f5 !important;
+  border:1px solid #41454e !important;
+}
+#view-publicar-jogo .caixa-info,#view-criar-estudio .caixa-info {
+  background:#24272d !important;
+  border:1px solid #3b4049 !important;
+  color:#d1d5db !important;
+}
+#view-publicar-jogo .aviso-banco,#view-criar-estudio .aviso-banco {
+  background:#24272d !important;
+  border:1px solid #3b4049 !important;
+  color:#c7cbd2 !important;
+}
+#view-publicar-jogo .aviso-banco b,#view-criar-estudio .aviso-banco b { color:#f5f5f5 !important; }
+#view-publicar-jogo a,#view-criar-estudio a { color:#86b7ff !important; }
+#view-publicar-jogo .voltar,#view-criar-estudio .voltar { color:#d1d5db !important; }
+#view-publicar-jogo .wz-card {
+  background:#22252a !important;
+  border:1px solid #3b3f47 !important;
+  color:#f4f4f5 !important;
+  box-shadow:0 12px 32px rgba(0,0,0,.32) !important;
+}
+#view-publicar-jogo .wz-plataformas {
+  display:grid;
+  grid-template-columns:1fr;
+  gap:14px;
+  margin:18px 0 20px;
+}
+#view-publicar-jogo .wz-plataformas .btn {
+  width:100%;
+  min-height:54px;
+  padding:14px 16px;
+  border-radius:13px;
+  white-space:normal;
+  line-height:1.35;
+  box-shadow:0 3px 10px rgba(0,0,0,.22);
+}
+#view-publicar-jogo .wz-plataformas .btn:active { transform:scale(.985); }
+@media(min-width:560px) {
+  #view-publicar-jogo .wz-plataformas { grid-template-columns:1fr 1fr; gap:16px; }
+}
+
 </style>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5320233853123040"
      crossorigin="anonymous"></script>
