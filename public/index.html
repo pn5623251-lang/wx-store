@@ -660,6 +660,18 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
   #lista.grid, .grid { grid-template-columns: repeat(7,minmax(0,1fr)); gap: 24px; }
   .inicio-intro h1 { font-size: 64px; }
 }
+
+/* Banner oficial da comunidade WX Store */
+.wx-discord-banner{position:relative;display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:190px;margin:18px 0 8px;padding:30px 34px;overflow:hidden;border:1px solid rgba(88,101,242,.42);border-radius:18px;background:radial-gradient(ellipse at 88% 12%,rgba(88,101,242,.34),transparent 42%),linear-gradient(115deg,#171a2b 0%,#20264a 55%,#303b78 100%);color:#fff;text-decoration:none;box-shadow:0 12px 34px rgba(0,0,0,.22);transition:transform .18s ease,border-color .18s ease}
+.wx-discord-banner:hover{transform:translateY(-2px);border-color:rgba(130,145,255,.85)}
+.wx-discord-copy{position:relative;z-index:1;max-width:690px}
+.wx-discord-eyebrow{display:inline-flex;align-items:center;gap:8px;margin-bottom:12px;color:#c8ceff;font-size:11px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase}
+.wx-discord-eyebrow:before{content:"";width:7px;height:7px;border-radius:50%;background:#8997ff;box-shadow:0 0 12px #8997ff}
+.wx-discord-title{margin:0 0 9px;color:#fff;font-size:clamp(23px,4vw,36px);font-weight:950;line-height:1.08;letter-spacing:-1.1px}
+.wx-discord-description{max-width:600px;margin:0;color:#d9ddf7;font-size:14px;line-height:1.55}
+.wx-discord-cta{position:relative;z-index:1;display:inline-flex;flex:none;align-items:center;justify-content:center;gap:10px;padding:14px 20px;border:1px solid rgba(255,255,255,.22);border-radius:10px;background:#5865f2;color:#fff;font-size:13px;font-weight:900;letter-spacing:.35px;text-align:center;white-space:nowrap;box-shadow:0 7px 20px rgba(20,25,90,.32)}
+.wx-discord-cta svg{width:19px;height:19px;fill:currentColor}
+@media(max-width:600px){.wx-discord-banner{align-items:flex-start;flex-direction:column;gap:18px;min-height:0;margin:14px 0 6px;padding:22px 20px;border-radius:14px}.wx-discord-title{font-size:25px}.wx-discord-description{font-size:13px}.wx-discord-cta{width:100%;padding:13px 16px}}
 </style>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5320233853123040"
      crossorigin="anonymous"></script>
@@ -709,6 +721,14 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
     </div>
     <div class="vitrine">
       <div id="banner-area"></div>
+      <a class="wx-discord-banner" href="https://discord.gg/tFXyNvz8k" target="_blank" rel="noopener noreferrer" aria-label="Entrar na comunidade de desenvolvedores da WX Store no Discord">
+        <div class="wx-discord-copy">
+          <span class="wx-discord-eyebrow">WX STORE · COMUNIDADE OFICIAL</span>
+          <h2 class="wx-discord-title">Sua próxima ideia pode virar um jogo.</h2>
+          <p class="wx-discord-description">Conheça outros desenvolvedores, compartilhe seus projetos e publique seus jogos na WX Store. Faça parte da nossa comunidade.</p>
+        </div>
+        <span class="wx-discord-cta">ENTRAR NA COMUNIDADE <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7h-2V6.41l-9.3 9.3-1.42-1.42 9.3-9.29H14V3ZM5 5h6v2H7v10h10v-4h2v6H5V5Z"/></svg></span>
+      </a>
     </div>
     <div id="ranking-area"></div>
     <div id="lancamento-area"></div>
