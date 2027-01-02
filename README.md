@@ -150,3 +150,31 @@ Não é necessário criar outro serviço se o atual já estiver configurado corr
 - Não possui confirmação de e-mail.
 - Não significa que os jogos publicados serão aprovados automaticamente.
 - A integração com anúncios depende da configuração e aprovação do AdSense.
+
+
+## Verificação rápida antes de reabrir a loja
+
+Depois do deploy no Render, confira:
+
+- `https://wxstore.online/saude` — o processo Node.js está ativo.
+- `https://wxstore.online/saude/banco` — confirma se o PostgreSQL responde.
+- `https://wxstore.online/api/jogos` — deve retornar a lista pública de jogos.
+
+Se `/saude` responder, mas `/saude/banco` retornar HTTP 503, o servidor está ligado e o problema está na conexão ou disponibilidade do banco. A rota de diagnóstico não revela credenciais nem mensagens internas do provedor.
+
+## Testes automatizados
+
+Execute localmente com Node.js 20 ou superior:
+
+```bash
+npm install
+npm test
+```
+
+O teste inicia o servidor sem credenciais reais, verifica a página inicial, o health check e as respostas esperadas quando o banco não está configurado. O GitHub Actions executa o mesmo teste em cada envio para `main`.
+
+## Transição futura para WX Database
+
+A WX Store continua usando o PostgreSQL atual como fonte oficial dos dados. A versão local em JSON do repositório WXDatabase ainda não substitui esse banco e não deve receber dados reais do site.
+
+A integração será feita por etapas, com exportação e backup do banco atual, mapeamento de tabelas, importação verificada e testes de leitura/escrita antes de qualquer troca. Não remova nem altere o `DATABASE_URL` atual até a migração ser validada.
