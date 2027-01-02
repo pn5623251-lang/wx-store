@@ -2258,7 +2258,8 @@ if(!localStorage.getItem("wxstore_cookies"))document.getElementById("cookies-ban
 if(jogoId){carregarLoja().then(carregarDetalhe);}
 else if(abrirPaginaPeloEndereco()){carregarLoja();}
 else{carregarLoja();}
-setInterval(()=>{if(!jogoId && !document.getElementById("view-inicio").hidden) carregarLoja();},60000);
+// A vitrine não consulta o banco em intervalos fixos. Atualiza ao abrir ou quando o usuário solicitar.
+
 </script>
 </body>
 </html>
