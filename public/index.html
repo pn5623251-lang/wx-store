@@ -569,6 +569,97 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
 .wx-upload-animacao{height:100%;width:38%;background:#2684ff;border-radius:99px;animation:wx-upload-passando 1.15s ease-in-out infinite}
 @keyframes wx-upload-passando{0%{transform:translateX(-115%)}100%{transform:translateX(290%)}}
 .wx-upload-ajuda{font-size:12px;font-weight:500;color:#c5ccd8;margin-top:7px;line-height:1.4}
+
+/* WX STORE — experiência aprimorada para computadores */
+@media (min-width: 768px) {
+  main, footer { max-width: 1440px; padding-left: 34px; padding-right: 34px; }
+  main { padding-top: 22px; }
+  .marca-topo { font-size: 42px; letter-spacing: -.045em; margin: 8px 0 20px; }
+  .pilula {
+    position: sticky; top: 12px; z-index: 40;
+    display: flex; align-items: center; justify-content: center;
+    gap: 8px; padding: 8px; margin: 0 0 22px;
+    border-radius: 16px; background: rgba(31,33,39,.94);
+    border-color: rgba(255,255,255,.13);
+    box-shadow: 0 12px 34px rgba(0,0,0,.25);
+    backdrop-filter: blur(16px);
+  }
+  .pilula button {
+    flex: 0 1 150px; min-height: 44px; padding: 10px 16px;
+    border-radius: 11px; font-size: 12px; flex-direction: row;
+    gap: 9px; white-space: nowrap; transition: background .18s,color .18s;
+  }
+  .pilula button:hover { background: #373b45; color: #fff; }
+  .pilula button.ativo { background: #303944; color: #fff; }
+  #busca-area { max-width: 680px; margin: 0 auto 20px; }
+  #busca-area input { min-height: 52px; }
+  .inicio-intro { padding: 22px 2px 20px; }
+  .inicio-intro h1 { max-width: 850px; font-size: clamp(38px,4vw,58px); }
+  .inicio-intro p { font-size: 17px; margin-top: 12px; }
+  .inicio-etiqueta { font-size: 11px; margin-bottom: 12px; }
+  .banner { min-height: 420px; border-radius: 20px; overflow: hidden; }
+  .banner .conteudo { padding: 34px 38px 28px; }
+  .banner h2 { font-size: clamp(38px,4vw,58px); max-width: 760px; }
+  .banner .desc { font-size: 17px; line-height: 1.65; max-width: 58%; }
+  .banner .capa { width: 168px; right: 36px; top: 42px; }
+  .inicio-lista-topo { margin: 30px 0 14px; align-items: center; }
+  .inicio-lista-topo h2.sec { font-size: 28px; }
+  .inicio-lista-topo .sub { font-size: 14px; }
+  #lista.grid, .grid { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 20px; }
+  .jogo { padding: 9px; border: 1px solid transparent; border-radius: 16px; }
+  .jogo:hover { background: rgba(255,255,255,.035); border-color: rgba(255,255,255,.10); }
+  .jogo .capa { border-radius: 13px; overflow: hidden; }
+  .jogo h3 { font-size: 15px; margin: 10px 2px 4px; }
+  .jogo p { font-size: 13px; margin: 0 2px; }
+  .inicio-acoes { grid-template-columns: minmax(220px,.8fr) minmax(0,1.2fr); gap: 12px; margin: 20px 0; }
+  .inicio-acoes-sec { grid-template-columns: 1fr 1fr; }
+  .inicio-acoes .btn { min-height: 52px; font-size: 14px; }
+  #filtros { max-width: 100%; padding: 18px 20px; border-radius: 16px; }
+  .ranking, .lancamento { border-radius: 16px; }
+  .ranking { padding: 18px 20px; }
+  .lancamento { padding: 14px 18px; }
+  .card { padding: 22px 26px; border-radius: 18px; }
+  #view-estudio > .card, #view-criar-estudio > .card, #view-publicar-jogo > .card { margin-top: 18px; }
+  #estudio-area { max-width: 1280px; margin: 0 auto; }
+  .abas-icones { gap: 10px; padding: 9px; margin: 18px 0 22px; border-radius: 15px; }
+  .abas-icones .aba-icone { height: 56px; cursor: pointer; }
+  .abas-icones .aba-icone:hover { background: #373b45; color: #fff; }
+  .abas-icones .aba-icone.publicar { background: #315b89; }
+  .grid-meus { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; }
+  .grid-meus .jogo { background: #202329; border: 1px solid var(--line); padding: 14px; }
+  .acoes-estudio { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
+  .acoes-estudio button { min-height: 58px; cursor: pointer; }
+  .acoes-estudio button:hover { background: #414650; }
+  .wz-card { max-width: 1080px; margin: 0 auto; padding: 34px 40px; border-radius: 22px; }
+  .wz-numero { font-size: 34px; }
+  .wz-pergunta { font-size: 17px; max-width: 850px; }
+  .wz-botoes { gap: 12px; }
+  .wz-botoes .btn { min-width: 170px; min-height: 48px; }
+  #view-publicar-jogo .wz-plataformas { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+  #view-publicar-jogo .wz-plataformas .btn { min-height: 66px; padding: 18px 22px; }
+  .detalhe-banner { max-height: 520px; object-fit: cover; }
+  #view-detalhe #detalhe-conteudo, #view-detalhe #area-jogar { max-width: 1100px; margin-left: auto; margin-right: auto; }
+  iframe.jogo-frame { min-height: 650px; }
+  footer { padding-top: 40px; padding-bottom: 50px; }
+}
+@media (min-width: 1100px) {
+  main, footer { max-width: 1540px; padding-left: 52px; padding-right: 52px; }
+  .marca-topo { font-size: 46px; }
+  #lista.grid, .grid { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 22px; }
+  .banner { min-height: 470px; }
+  .banner .conteudo { padding: 42px 48px 34px; }
+  .banner h2 { font-size: 62px; }
+  .banner .capa { width: 190px; right: 46px; }
+  .grid-meus { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .ranking { padding: 20px 22px; }
+  .wz-card { padding: 40px 48px; }
+  #view-publicar-jogo .wz-plataformas { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (min-width: 1500px) {
+  main, footer { max-width: 1680px; }
+  #lista.grid, .grid { grid-template-columns: repeat(7,minmax(0,1fr)); gap: 24px; }
+  .inicio-intro h1 { font-size: 64px; }
+}
 </style>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5320233853123040"
      crossorigin="anonymous"></script>
