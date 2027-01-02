@@ -18,7 +18,7 @@ async function portaLivre() {
   return porta;
 }
 
-test("servidor inicia, entrega a loja e informa o estado do banco", async t => {
+test("servidor inicia, mantém os endpoints de saúde e exibe a manutenção", async t => {
   const port = await portaLivre();
   const child = spawn(process.execPath, ["server.js"], {
     cwd: root,
@@ -61,8 +61,9 @@ test("servidor inicia, entrega a loja e informa o estado do banco", async t => {
   assert.equal((await diagnosticoBanco.json()).banco, "nao_configurado");
 
   const pagina = await fetch(base + "/");
-  assert.equal(pagina.status, 200);
-  assert.match(await pagina.text(), /<!doctype html>/i);
+  assert.equal(pagina.status, 503);
+  assert.match(await pagina.text(), /Manutenção em andamento/i);
+  assert.match((await (await fetch(base + "/")).text()), /Estamos preparando novidades/i);
 
   const jogos = await fetch(base + "/api/jogos");
   assert.equal(jogos.status, 503);
