@@ -2196,7 +2196,14 @@ async function carregarDona(){
     +(decididos.length?'<h3>Já decididos</h3>'+decididos.map(j=>'<p>'+esc(j.nome)+' · por '+esc(j.estudio)+' · '+rotRev(j)+(j.revisao_status==="recusado"&&j.revisao_motivo?' · Motivo: '+esc(j.revisao_motivo):'')+'</p>').join(""):"")
     +'<h3>Estúdios ('+es.estudios.length+')</h3>'+es.estudios.map(e=>'<p>'+esc(e.nome)+' · '+esc(e.email)+' · '+(e.jogos||0)+' jogo(s) · desde '+new Date(e.criado_em).toLocaleDateString("pt-BR")+'</p>').join("")
     +'<h3>Saques</h3>'+((sq.saques||[]).length?sq.saques.map(s=>'<p>R$ '+(s.valor_centavos/100).toFixed(2).replace(".",",")+' · '+esc(s.estudio)+' · '+esc(s.status)+' · Pix '+esc(s.chave_pix)+'<br><button class="btn escuro" onclick="resolverSaque('+s.id+',\'aprovado\')">Aprovar</button> <button class="btn escuro" onclick="resolverSaque('+s.id+',\'pago\')">Marcar pago</button> <button class="btn escuro" onclick="resolverSaque('+s.id+',\'recusado\')">Recusar</button></p>').join(""):"<p>Nenhum saque pedido.</p>")
-    +'<h3>Todos os jogos</h3><p><small>Na vitrine, toca num jogo: no menu de três pontinhos a dona pode ocultar ou remover qualquer jogo.</small></p>';
+    +'<h3>Todos os jogos</h3><p><small>Na vitrine, toca num jogo: no menu de três pontinhos a dona pode ocultar ou remover qualquer jogo.</small></p>'
+    +'<h3>Central de e-mails</h3><p><small>Envie um comunicado para um estúdio cadastrado e acompanhe o histórico.</small></p>'
+    +'<form id="form-email-manual" class="formulario" style="display:grid;gap:10px;margin:12px 0 20px">'
+    +'<label>Estúdio destinatário</label><select name="estudio_id" required><option value="">Selecione um estúdio</option>'+es.estudios.map(e=>'<option value="'+e.id+'">'+esc(e.nome)+' · '+esc(e.email)+'</option>').join("")+'</select>'
+    +'<label>Assunto</label><input name="assunto" maxlength="180" required placeholder="Assunto do e-mail">'
+    +'<label>Mensagem</label><textarea name="mensagem" rows="5" required placeholder="Escreva sua mensagem"></textarea>'
+    +'<button class="btn verde grande" type="submit">Enviar e-mail</button><p id="email-manual-estado" role="status"></p></form>'
+    +'<h3>Histórico de e-mails</h3><div id="email-historico"><p>Carregando histórico…</p></div>';
     const formEmail=document.getElementById("form-email-manual");
     if(formEmail) formEmail.addEventListener("submit",async(ev)=>{
       ev.preventDefault();
