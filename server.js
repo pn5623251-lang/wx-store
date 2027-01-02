@@ -908,7 +908,7 @@ app.post("/api/jogos", exigirLogin, protegerUpload, uploadJogo, async (req, res)
     }
     const v = await db.query("SELECT GREATEST(COALESCE((SELECT MAX(numero) FROM versoes_jogo WHERE jogo_id = $1), 0), COALESCE((SELECT MAX(numero_versao) FROM arquivos_jogo WHERE jogo_id = $1), 0)) + 1 AS proximo", [id]);
     const numeroVersao = Number(v.rows[0].proximo);
-    if (arquivoJogo) {
+    if (arquivoJogo || uploadId) {
       await db.query(
         `INSERT INTO versoes_jogo (jogo_id, numero, tipo_arquivo, nome_arquivo, tamanho_bytes, conteudo_html, arquivo_zip, arquivo_url)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)` ,
