@@ -18,7 +18,7 @@ async function portaLivre() {
   return porta;
 }
 
-test("servidor inicia, mantém os endpoints de saúde e exibe a manutenção", async t => {
+test("servidor inicia, mantém a loja pública e as páginas institucionais acessíveis", async t => {
   const port = await portaLivre();
   const child = spawn(process.execPath, ["server.js"], {
     cwd: root,
@@ -62,8 +62,19 @@ test("servidor inicia, mantém os endpoints de saúde e exibe a manutenção", a
 
   const pagina = await fetch(base + "/");
   assert.equal(pagina.status, 200);
-  assert.match(await pagina.text(), /WX STORE/i);
-  assert.match((await (await fetch(base + "/")).text()), /Carregando os jogos|lista/i);
+  const html = await pagina.text();
+  assert.match(html, /WX STORE/i);
+  assert.match(html, /A vitrine está sendo atualizada/i);
+  assert.match(html, /Sobre a WX STORE/i);
+  assert.match(html, /Política de Privacidade/i);
+  assert.match(html, /Termos de Uso/i);
+  assert.match(html, /Política de Cookies/i);
+
+  for (const caminho of ["/sobre", "/contato", "/privacidade", "/termos", "/cookies"]) {
+    const resposta = await fetch(base + caminho);
+    assert.equal(resposta.status, 200, `A página ${caminho} precisa abrir.`);
+    assert.match(await resposta.text(), /WX STORE/i);
+  }
 
   const jogos = await fetch(base + "/api/jogos");
   assert.equal(jogos.status, 503);
