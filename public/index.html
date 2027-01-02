@@ -565,11 +565,6 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
   #view-publicar-jogo .wz-plataformas { grid-template-columns:1fr 1fr; gap:16px; }
 }
 
-.wx-plataforma{display:flex!important;align-items:center;justify-content:flex-start;gap:14px;text-align:left!important}
-.wx-plataforma-icone{width:38px;height:38px;flex:0 0 38px;display:flex;align-items:center;justify-content:center;font-size:31px;line-height:1}
-.wx-plataforma-icone svg{width:36px;height:36px}
-.wx-windows-icone{display:grid;grid-template-columns:16px 16px;grid-template-rows:16px 16px;gap:3px}
-.wx-windows-icone i{display:block;background:#fff}
 .wx-upload-trilho{height:7px;background:#343b48;border-radius:99px;overflow:hidden;margin-top:11px}
 .wx-upload-animacao{height:100%;width:38%;background:#2684ff;border-radius:99px;animation:wx-upload-passando 1.15s ease-in-out infinite}
 @keyframes wx-upload-passando{0%{transform:translateX(-115%)}100%{transform:translateX(290%)}}
@@ -1316,10 +1311,10 @@ function mostrarPublicarJogo(editar,tipo){
       wz.hidden=false;
       if(!tipo){
         wz.innerHTML='<div class="wz-card"><h2 class="wz-numero">O que você quer publicar?</h2><p class="wz-pergunta">Escolha a plataforma do jogo.</p><div class="wz-plataformas">'
-          +'<button type="button" class="btn verde grande wx-plataforma" onclick="mostrarPublicarJogo(false,\'navegador\')"><span class="wx-plataforma-icone" aria-hidden="true">🌐</span><span>Publicar jogo de navegador</span></button>'
-          +'<button type="button" class="btn azul grande wx-plataforma" onclick="mostrarPublicarJogo(false,\'linux\')"><span class="wx-plataforma-icone" aria-hidden="true">🐧</span><span>Publicar jogo Linux</span></button>'
-          +'<button type="button" class="btn escuro grande wx-plataforma" onclick="mostrarPublicarJogo(false,\'windows\')"><span class="wx-plataforma-icone wx-windows-icone" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Publicar jogo Windows</span></button>'
-          +'<button type="button" class="btn verde grande wx-plataforma" onclick="mostrarPublicarJogo(false,\'android\')"><span class="wx-plataforma-icone wx-android-icone" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M13 17h22a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H13a2 2 0 0 1-2-2V19a2 2 0 0 1 2-2Z" fill="currentColor"/><path d="M10 19v12M38 19v12M17 11l-3-5m17 5 3-5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M13 17a11 11 0 0 1 22 0Z" fill="currentColor"/><circle cx="19" cy="14" r="1.3" fill="#20242b"/><circle cx="29" cy="14" r="1.3" fill="#20242b"/></svg></span><span>Publicar jogo Android</span></button></div><button type="button" class="btn escuro" onclick="voltarParaEstudio()">Voltar</button></div>';
+          +'<button type="button" class="btn azul grande" onclick="mostrarPublicarJogo(false,\\'navegador\\')">Publicar jogo de navegador</button>'
+          +'<button type="button" class="btn escuro grande" onclick="mostrarPublicarJogo(false,\\'linux\\')">Publicar jogo Linux</button>'
+          +'<button type="button" class="btn escuro grande" onclick="mostrarPublicarJogo(false,\\'windows\\')">Publicar jogo Windows</button>'
+          +'<button type="button" class="btn escuro grande" onclick="mostrarPublicarJogo(false,\\'android\\')">Publicar jogo Android</button></div><button type="button" class="btn escuro" onclick="voltarParaEstudio()">Voltar</button></div>';
       }else iniciarWizardJogo(tipo);
     }
   }
