@@ -415,36 +415,6 @@ app.all("/api/upload", async (req, res) => {
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true }));
 
-// ------------------------------------------------------------
-// MODO DE MANUTENÇÃO — pausa a loja sem desligar o servidor.
-// /saude permanece disponível para o monitoramento do Render.
-// Para reabrir, defina WXSTORE_MAINTENANCE_MODE=false no Render.
-// ------------------------------------------------------------
-const modoManutencao = process.env.WXSTORE_MAINTENANCE_MODE !== "false";
-app.use((req, res, next) => {
-  if (!modoManutencao || req.path === "/saude" || req.path === "/saude/banco") return next();
-  res.set("Cache-Control", "no-store, max-age=0");
-  res.set("Retry-After", "3600");
-  res.status(503).type("html").send(`<!doctype html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101827">
-<title>WX Store — Em manutenção</title>
-<style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at top,#243b63 0%,#101827 55%,#090f19 100%);color:#f8fafc;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.card{width:min(100%,520px);padding:42px 30px;text-align:center;border:1px solid rgba(148,163,184,.22);border-radius:28px;background:rgba(15,23,42,.78);box-shadow:0 24px 80px rgba(0,0,0,.35)}.logo{font-size:15px;font-weight:900;letter-spacing:5px;color:#93c5fd}.symbol{width:84px;height:84px;margin:30px auto 24px;display:grid;place-items:center;border-radius:24px;background:linear-gradient(145deg,#2563eb,#7c3aed);font-size:40px}.tag{display:inline-block;padding:7px 12px;border-radius:99px;background:rgba(96,165,250,.13);color:#bfdbfe;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase}h1{margin:18px 0 12px;font-size:clamp(27px,6vw,38px);line-height:1.12}p{margin:0;color:#cbd5e1;font-size:16px;line-height:1.7}.foot{margin-top:30px;color:#94a3b8;font-size:13px}.dot{display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:#60a5fa}
-</style>
-</head>
-<body><main class="card">
-<div class="logo">WX STORE</div>
-<div class="symbol" aria-hidden="true">⚙</div>
-<div class="tag"><span class="dot"></span>Manutenção em andamento</div>
-<h1>Estamos preparando novidades!</h1>
-<p>A WX Store está passando por melhorias para oferecer uma experiência ainda melhor. Nossa equipe está trabalhando nisso e esperamos voltar em breve.</p>
-<div class="foot">Obrigado pela compreensão.<br>WX Store · Ecossistema WX</div>
-</main></body></html>`);
-});
 app.use(express.static(path.join(__dirname, "public")));
 
 // ------------------------------------------------------------
