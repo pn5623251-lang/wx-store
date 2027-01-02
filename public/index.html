@@ -672,6 +672,8 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
 .wx-discord-cta{position:relative;z-index:1;display:inline-flex;flex:none;align-items:center;justify-content:center;gap:10px;padding:14px 20px;border:1px solid rgba(255,255,255,.22);border-radius:10px;background:#5865f2;color:#fff;font-size:13px;font-weight:900;letter-spacing:.35px;text-align:center;white-space:nowrap;box-shadow:0 7px 20px rgba(20,25,90,.32)}
 .wx-discord-cta svg{width:19px;height:19px;fill:currentColor}
 @media(max-width:600px){.wx-discord-banner{align-items:flex-start;flex-direction:column;gap:18px;min-height:0;margin:14px 0 6px;padding:22px 20px;border-radius:14px}.wx-discord-title{font-size:25px}.wx-discord-description{font-size:13px}.wx-discord-cta{width:100%;padding:13px 16px}}
+
+.wx-comunidade-slide{position:relative;display:block;overflow:hidden;text-decoration:none;color:#fff;background:#191a20;isolation:isolate}.wx-canais-fundo{position:absolute;inset:0;padding:18px 22px 14px 28px;background:#191a20;color:#e4e4e7;display:flex;flex-direction:column;gap:7px;opacity:.96}.wx-canal-topo{font-size:17px;font-weight:800;border-bottom:1px solid #34343b;padding-bottom:8px}.wx-canal-busca{background:#292930;border-radius:8px;padding:7px 12px;font-size:12px;color:#b8b8c2}.wx-canal-grupo{font-weight:800;font-size:13px;margin-top:4px;color:#ff5656}.wx-canal-secao{font-size:12px;color:#c7c7d0;margin-top:4px}.wx-canal-linha{font-size:clamp(11px,1.5vw,14px);white-space:nowrap;color:#e5e5e9}.wx-canal-destaque{color:#fff;font-weight:800}.wx-comunidade-sombra{position:absolute;inset:0;background:linear-gradient(90deg,rgba(12,13,18,.12) 0%,rgba(12,13,18,.72) 45%,rgba(12,13,18,.96) 100%),linear-gradient(0deg,rgba(10,11,15,.45),transparent 55%);z-index:1}.wx-comunidade-conteudo{position:absolute;z-index:2;right:5%;top:50%;transform:translateY(-50%);width:min(48%,480px);text-align:left}.wx-comunidade-conteudo h2{font-size:clamp(22px,3.5vw,38px);line-height:1.08;margin:10px 0}.wx-comunidade-conteudo .por{font-size:14px;line-height:1.5;color:#e2e2e8}.wx-comunidade-conteudo .btn{display:inline-flex;margin-top:12px;pointer-events:none}@media(max-width:600px){.wx-canais-fundo{padding:13px 14px;gap:6px}.wx-canal-topo{font-size:14px}.wx-canal-linha{font-size:10px}.wx-comunidade-sombra{background:linear-gradient(90deg,rgba(12,13,18,.15),rgba(12,13,18,.78) 43%,rgba(12,13,18,.97) 100%)}.wx-comunidade-conteudo{right:5%;width:54%}.wx-comunidade-conteudo h2{font-size:22px}.wx-comunidade-conteudo .por{font-size:11px}}
 </style>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5320233853123040"
      crossorigin="anonymous"></script>
@@ -721,14 +723,7 @@ linear-gradient(180deg,#dcfce7,#bbf7d0 55%,#e5e7eb);border:1px solid #86efac;col
     </div>
     <div class="vitrine">
       <div id="banner-area"></div>
-      <a class="wx-discord-banner" href="https://discord.gg/tFXyNvz8k" target="_blank" rel="noopener noreferrer" aria-label="Entrar na comunidade de desenvolvedores da WX Store no Discord">
-        <div class="wx-discord-copy">
-          <span class="wx-discord-eyebrow">WX STORE · COMUNIDADE OFICIAL</span>
-          <h2 class="wx-discord-title">Sua próxima ideia pode virar um jogo.</h2>
-          <p class="wx-discord-description">Conheça outros desenvolvedores, compartilhe seus projetos e publique seus jogos na WX Store. Faça parte da nossa comunidade.</p>
-        </div>
-        <span class="wx-discord-cta">ENTRAR NA COMUNIDADE <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7h-2V6.41l-9.3 9.3-1.42-1.42 9.3-9.29H14V3ZM5 5h6v2H7v10h10v-4h2v6H5V5Z"/></svg></span>
-      </a>
+      
     </div>
     <div id="ranking-area"></div>
     <div id="lancamento-area"></div>
@@ -1171,29 +1166,41 @@ async function compartilhar(id,nome){
 
 function mostrarBanner(){
   const area=document.getElementById("banner-area");
-  if(!jogos.length){area.innerHTML='<div class="banner"><div class="conteudo"><span class="selo">WX STORE</span><h2>Ainda não tem jogo no ar</h2><p class="desc">Quando um estúdio publicar um jogo, ele aparece aqui.</p></div></div>';return;}
   const destaques=jogos.slice(0,8);
-  const j=destaques[bannerIdx%destaques.length];
-  const fundo=j.banner_url||j.icone_url||"";
-  area.innerHTML='<div class="banner" id="banner-el">'+(fundo?'<img class="fundo" src="'+esc(fundo)+'" alt="">':'')+'<div class="sombra"></div>'
-    +'<div class="conteudo"><span class="selo">'+esc((j.categoria||"Outros").toUpperCase())+'</span>'
-    +'<h2>'+esc(j.nome)+'</h2>'
-    +'<p class="por">por '+esc(j.estudio)+' · '+(j.plays||0)+' partidas · ♥ '+(j.curtidas||0)+'</p>'
-    +'<p class="desc">'+esc((j.descricao||"").slice(0,90))+(j.descricao&&j.descricao.length>90?'…':'')+'</p>'
-    +'<div class="acoes"><button class="btn verde" onclick="event.stopPropagation();jogarDireto('+j.id+')">Jogar</button><button class="btn" style="background:rgba(0,0,0,.45);color:#fff;border:1px solid rgba(255,255,255,.45)" onclick="event.stopPropagation();location.href=\'/jogo?jogo='+j.id+'\'">Detalhes</button></div>'
-    +'</div>'+(j.icone_url?'<img class="capa" src="'+esc(j.icone_url)+'" alt="">':'')+'</div>'
-    +'<div class="pontos">'+destaques.map((_,i)=>'<button class="'+(i===bannerIdx%destaques.length?'ativo':'')+'" onclick="bannerIdx='+i+';mostrarBanner()"></button>').join("")+'</div>';
+  const total=destaques.length+1;
+  const indice=((bannerIdx%total)+total)%total;
+  const comunidade=indice===destaques.length;
+  if(comunidade){
+    area.innerHTML='<a class="banner wx-comunidade-slide" id="banner-el" href="https://discord.gg/tFXyNvz8k" target="_blank" rel="noopener noreferrer" aria-label="Entrar na comunidade de desenvolvedores WX Games no Discord">'
+      +'<div class="wx-canais-fundo"><div class="wx-canal-topo">WX Games <span>⌄</span></div><div class="wx-canal-busca">⌕ &nbsp; Buscar</div>'
+      +'<div class="wx-canal-grupo">■ RED FUSION</div><div class="wx-canal-secao">· Geral</div><div class="wx-canal-secao">· Espaço Red-Fusão</div>'
+      +'<div class="wx-canal-linha">☁ &nbsp; ideias</div><div class="wx-canal-linha"># &nbsp; debate-de-ideias</div><div class="wx-canal-linha"># &nbsp; bugs-e-feedback</div><div class="wx-canal-linha">☁ &nbsp; perguntas-e-dúvidas</div><div class="wx-canal-linha"># &nbsp; prints-do-jogo</div><div class="wx-canal-linha">☁ &nbsp; fanarts</div>'
+      +'<div class="wx-canal-secao">· Espaço de vocês</div><div class="wx-canal-linha"># &nbsp; mods</div><div class="wx-canal-linha wx-canal-destaque">☁ &nbsp; seus-jogos</div><div class="wx-canal-linha">☁ &nbsp; storys</div></div>'
+      +'<div class="wx-comunidade-sombra"></div><div class="wx-comunidade-conteudo"><span class="selo">WX GAMES · COMUNIDADE</span><h2>Seu jogo merece ser conhecido.</h2><p class="por">Conheça desenvolvedores, compartilhe projetos e participe da comunidade.</p><span class="btn verde">ENTRAR NA COMUNIDADE ↗</span></div></a>'
+      +'<div class="pontos">'+destaques.map((_,i)=>'<button onclick="event.stopPropagation();bannerIdx='+i+';mostrarBanner()"></button>').join("")+'<button class="ativo" aria-label="Banner da comunidade"></button></div>';
+  }else{
+    const j=destaques[indice];
+    const fundo=j.banner_url||j.icone_url||"";
+    area.innerHTML='<div class="banner" id="banner-el">'+(fundo?'<img class="fundo" src="'+esc(fundo)+'" alt="">':'')+'<div class="sombra"></div>'
+      +'<div class="conteudo"><span class="selo">'+esc((j.categoria||"Outros").toUpperCase())+'</span>'
+      +'<h2>'+esc(j.nome)+'</h2>'
+      +'<p class="por">por '+esc(j.estudio)+' · '+(j.plays||0)+' partidas · ♥ '+(j.curtidas||0)+'</p>'
+      +'<p class="desc">'+esc((j.descricao||"").slice(0,90))+(j.descricao&&j.descricao.length>90?'…':'')+'</p>'
+      +'<div class="acoes"><button class="btn verde" onclick="event.stopPropagation();jogarDireto('+j.id+')">Jogar</button><button class="btn" style="background:rgba(0,0,0,.45);color:#fff;border:1px solid rgba(255,255,255,.45)" onclick="event.stopPropagation();location.href=\'/jogo?jogo='+j.id+'\'">Detalhes</button></div>'
+      +'</div>'+(j.icone_url?'<img class="capa" src="'+esc(j.icone_url)+'" alt="">':'')+'</div>'
+      +'<div class="pontos">'+destaques.map((_,i)=>'<button class="'+(i===indice?'ativo':'')+'" onclick="bannerIdx='+i+';mostrarBanner()"></button>').join("")+'<button aria-label="Banner da comunidade" onclick="bannerIdx='+destaques.length+';mostrarBanner()"></button></div>';
+  }
   const bel=document.getElementById("banner-el");
   let x0=null;
   bel.addEventListener("touchstart",e=>{x0=e.touches[0].clientX;},{passive:true});
   bel.addEventListener("touchend",e=>{
     if(x0===null)return;
     const dx=e.changedTouches[0].clientX-x0;
-    if(Math.abs(dx)>40){bannerIdx=(bannerIdx+(dx<0?1:-1)+destaques.length)%destaques.length;mostrarBanner();}
+    if(Math.abs(dx)>40){bannerIdx=(bannerIdx+(dx<0?1:-1)+total)%total;mostrarBanner();}
     x0=null;
   },{passive:true});
   clearInterval(bannerTimer);
-  bannerTimer=setInterval(()=>{bannerIdx++;mostrarBanner();},5000);
+  bannerTimer=setInterval(()=>{bannerIdx=(bannerIdx+1)%total;mostrarBanner();},5000);
 }
 function mostrarRanking(){
   const area=document.getElementById("ranking-area");
