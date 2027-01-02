@@ -115,18 +115,15 @@ Não substitua o `schema.sql` de um banco existente nem execute seu conteúdo no
 
 Preserve os arquivos de configuração e imagens que não receberam alterações.
 
-## Implantação no Render
+## Implantação automática no Render
 
-Depois de atualizar o GitHub:
+O `render.yaml` configura `autoDeployTrigger: checksPass`: a intenção é publicar automaticamente os commits da branch `main` depois que as verificações configuradas passarem.
 
-1. Abra o serviço `wx-store-servidor` no Render (nome definido em `render.yaml`).
-2. Confira se as variáveis de ambiente estão configuradas.
-3. Use **Manual Deploy → Deploy latest commit**.
-4. Aguarde a implantação.
-5. Teste `/saude`.
-6. Teste a vitrine, os detalhes dos jogos e os downloads.
+1. O GitHub Actions executa `npm test` a cada envio para `main`.
+2. Com a integração do serviço `wx-store-servidor` vinculada ao repositório e o auto deploy habilitado no Render, o Render publica o commit após os checks passarem.
+3. Depois da publicação, confira `/saude`, as páginas institucionais e a vitrine.
 
-Não é necessário criar outro serviço se o atual já estiver configurado corretamente.
+Se o serviço existente não estiver sincronizado com o Blueprint ou estiver com Auto-Deploy desligado nas configurações do Render, será necessário habilitar essa opção no painel do Render. O arquivo `render.yaml` sozinho não altera retroativamente uma configuração manual do serviço. Não é necessário criar outro serviço.
 
 ## Limites e cuidados
 
