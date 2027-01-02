@@ -1042,6 +1042,7 @@ async function api(caminho,opcoes){
   }finally{clearTimeout(tempo);}
 }
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function htmlAvisoManutencao(){return '<div class="carrega-erro"><p><b>Área em manutenção</b><br>Não foi possível carregar esta área no momento. Estamos realizando melhorias. Tente novamente mais tarde.</p></div>';}
 function semAcento(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();}
 function desenharQR(){
   const n=25,cel=8,mod=[];
@@ -1253,7 +1254,7 @@ async function carregarLoja(){
       return;
     }catch(e){
       if(tentativa===0){await new Promise(res=>setTimeout(res,2000));continue;}
-      document.getElementById("lista").innerHTML='<div class="vazio">Não deu para carregar os jogos. O servidor pode estar acordando.<br><br><button class="btn verde" onclick="carregarLoja()">Tentar de novo</button></div>';
+      document.getElementById("lista").innerHTML=htmlAvisoManutencao();
     }
   }
 }
@@ -1839,7 +1840,7 @@ async function carregarEstudio(){
   _estudio=estudio;
   if(estudio&&estudio.email.toLowerCase()==="wxgames.oficial@gmail.com")document.getElementById("menu-dona").hidden=false;
   if(!estudio){
-    if(erroMsg){area.innerHTML='<div class="carrega-erro"><p>'+esc(erroMsg)+'</p><button class="btn verde grande" onclick="carregarEstudio()">Tentar de novo</button></div>';return;}
+    if(erroMsg){area.innerHTML=htmlAvisoManutencao();return;}
     window._irParaRevisao=false;
     renderLogin(area);return;
   }
@@ -1906,7 +1907,7 @@ async function carregarJogosPainel(){
     const nc=document.getElementById("num-curtidas");if(nc)nc.textContent=lista.reduce((s,j)=>s+Number(j.curtidas||0),0);
     const nj=document.getElementById("num-jogos");if(nj)nj.textContent=lista.length;
   }catch(e){
-    if(area)area.innerHTML='<div class="carrega-erro"><p>Não deu para carregar.</p><button class="btn escuro" onclick="carregarJogosPainel()">Tentar de novo</button></div>';
+    if(area)area.innerHTML=htmlAvisoManutencao();
   }
 }
 async function carregarComissaoPainel(){
@@ -2219,7 +2220,7 @@ async function carregarDona(){
       finally{btn.disabled=false;btn.textContent="Enviar e-mail";}
     });
     await carregarHistoricoEmails();
-  }catch(e){area.innerHTML='<div class="carrega-erro"><p>'+esc(e.message||"Não deu para carregar o painel da dona.")+'</p><button class="btn verde grande" onclick="carregarDona()">Tentar de novo</button></div>';}
+  }catch(e){area.innerHTML=htmlAvisoManutencao();}
 }
 async function aprovarJogo(id,aplicarDuplicados=false){
   if(!confirm("Aprovar este jogo? Ele aparece na vitrine na hora."))return;
