@@ -15,6 +15,7 @@ services:
     buildCommand: npm install
     startCommand: npm start
     healthCheckPath: /saude
+    autoDeployTrigger: checksPass
     envVars:
       - key: DATABASE_URL
         sync: false
