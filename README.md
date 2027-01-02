@@ -175,3 +175,65 @@ O teste inicia o servidor sem credenciais reais, verifica a página inicial, o h
 A WX Store continua usando o PostgreSQL atual como fonte oficial dos dados. A versão local em JSON do repositório WXDatabase ainda não substitui esse banco e não deve receber dados reais do site.
 
 A integração será feita por etapas, com exportação e backup do banco atual, mapeamento de tabelas, importação verificada e testes de leitura/escrita antes de qualquer troca. Não remova nem altere o `DATABASE_URL` atual até a migração ser validada.
+
+## Integração opcional com o WX Database (1.2.0)
+
+Camada opcional e **desligada por padrão**: sem `WX_DATABASE_URL`, nada
+muda e a loja roda só no Postgres/Neon, que segue sendo a fonte oficial.
+
+Variáveis (só no servidor/Render, nunca no navegador nem no GitHub):
+
+- `WX_DATABASE_URL` — endereço base do WX Database (HTTPS).
+- `WX_DATABASE_API_KEY` — chave de API do Database, se exigida.
+- `WX_DATABASE_TIMEOUT_MS` — timeout por tentativa (padrão 5000).
+
+O que está ligado:
+
+- `GET /saude/wx-database` — público e sem segredo: responde se a
+  integração está configurada, se o Database está ok, a versão, a
+  latência e quantos jogos há na vitrine pública dele. Usa só as rotas
+  documentadas `GET /api/health` e `GET /api/v1/store/vitrine`, com
+  timeout e uma repetição. Desligado responde `configurado: false`;
+  indisponível responde 503 — e a loja segue normal nos dois casos.
+
+O que **não** está ligado (contrato pendente, de propósito):
+
+- Espelho de eventos `game.approved`, `game.rejected` e
+  `game.likes_changed` da loja para o Database. Na API documentada do
+  WX Database não existe rota de ingestão/espelho de eventos: esses
+  eventos são emitidos pelo próprio Database (webhook/SSE) quando o
+  jogo muda lá dentro, e as rotas `/api/v1/store/games/:id/approve`,
+  `.../reject` e `.../likes` agem sobre jogos que já existem no
+  Database, com IDs próprios — não são um espelho da loja. Sem um
+  contrato de mapeamento de IDs e de ingestão, espelhar seria inventar
+  endpoint e arriscar duplicar aprovação/curtida. Hoje esses eventos
+  só são registrados em log quando a integração está configurada.
+  Para ligar depois: definir a rota de ingestão (ou o cadastro do jogo
+  da loja no Database com o mesmo identificador), a chave com a
+  permissão certa e a idempotência, e só então ativar o espelho.
+
+## Checklist de produção
+
+Antes de abrir para os clientes:
+
+1. No Render, conferir `DATABASE_URL` (Neon) e `SESSION_SECRET` forte
+   (32+ caracteres, gerado, nunca o valor de exemplo). Sem segredo
+   forte o servidor sobe com segredo efêmero e loga erro grave: a
+   vitrine fica no ar, mas todo mundo precisa entrar de novo a cada
+   restart. Confira o log do deploy.
+2. Backup do Neon antes do deploy. A migração de versões pendentes
+   roda sozinha no boot (idempotente); o registro manual está em
+   `migrations/20270102_versoes_pendentes.sql`.
+3. Depois do deploy: `/saude`, `/saude/banco`, `/saude/wx-database`
+   (desligado é o esperado, se não configurou) e `/api/jogos`.
+4. Testar o fluxo completo com um jogo de teste: publicar (nasce em
+   revisão), aprovar no painel (entra na vitrine), enviar atualização
+   (a versão antiga continua na vitrine), recusar a atualização (a
+   antiga continua), enviar de novo e aprovar (a nova entra).
+5. Testar entrar/criar estúdio, curtir/descurtir, jogar 30s (play
+   conta uma vez por aparelho/dia) e pedir saque só com saldo real.
+6. Conferir os cabeçalhos de `/api/jogos/<id>/jogar` (CSP `sandbox`)
+   abrindo o endereço direto numa aba nova: o jogo roda isolado, sem
+   acesso à sessão da loja.
+7. Só preencher `WX_DATABASE_*` quando o Database estiver no ar em
+   HTTPS; a chave nunca vai para o front nem para o GitHub.

@@ -45,14 +45,46 @@ const { Pool } = require("pg");
 const { Readable } = require("node:stream");
 
 const app = express();
+// Render fica na frente como proxy: sem isto, req.ip seria o IP do
+// proxy e os limites por IP valeriam para todo mundo junto.
+app.set("trust proxy", 1);
 const PORT = process.env.PORT || 3000;
 const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\/$/, "");
 const DATABASE_URL = process.env.DATABASE_URL || "";
-const SESSION_SECRET = process.env.SESSION_SECRET || "troque-esta-frase-no-render";
+// SEGURANÇA: nunca usar frase conhecida como segredo de sessão.
+// Se SESSION_SECRET faltar, for curto ou for o valor de exemplo antigo,
+// geramos um segredo aleatório só deste processo: ninguém consegue
+// forjar cookie de admin/estúdio, a vitrine pública continua no ar e
+// o único efeito é todo mundo precisar entrar de novo após restart
+// até a variável ser configurada no Render (mínimo 32 caracteres).
+const SESSION_SECRET_ENV = process.env.SESSION_SECRET || "";
+const SESSION_SECRET_FRACO = SESSION_SECRET_ENV.length < 32 || ["troque-esta-frase-no-render", "troque-por-uma-frase-longa-e-secreta"].includes(SESSION_SECRET_ENV);
+const SESSION_SECRET = SESSION_SECRET_FRACO ? crypto.randomBytes(48).toString("hex") : SESSION_SECRET_ENV;
+if (SESSION_SECRET_FRACO) {
+  console.error("ERRO GRAVE DE CONFIGURAÇÃO: SESSION_SECRET ausente ou fraco (mínimo 32 caracteres). Usando segredo efêmero aleatório deste processo; configure SESSION_SECRET no Render. As sessões caem a cada restart até corrigir.");
+}
+const COOKIE_SEGURO = BASE_URL.startsWith("https://") || process.env.NODE_ENV === "production" || Boolean(process.env.RENDER);
 const DONA_EMAIL = (process.env.DONA_EMAIL || "wxgames.oficial@gmail.com").toLowerCase();
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || DONA_EMAIL).trim().toLowerCase();
 const EMAIL_FROM = process.env.EMAIL_FROM || "";
 const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
+// Integração opcional com o WX Database (desligada sem WX_DATABASE_URL).
+// A chave fica SÓ no servidor, nunca vai para o navegador.
+const WX_DATABASE_URL = String(process.env.WX_DATABASE_URL || "").trim().replace(/\/$/, "");
+const WX_DATABASE_API_KEY = process.env.WX_DATABASE_API_KEY || "";
+const WX_DATABASE_TIMEOUT_MS = Math.min(30000, Math.max(500, parseInt(process.env.WX_DATABASE_TIMEOUT_MS || "5000", 10) || 5000));
+
+// Cabeçalhos de segurança das páginas da loja. Sem CSP restritiva de
+// script-src (não quebrar AdSense/YouTube): só frame-ancestors, para
+// ninguém embutir a loja em outro site. O jogo de terceiro tem CSP
+// própria e bem mais fechada na rota /jogar.
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader("Content-Security-Policy", "frame-ancestors 'self'");
+  next();
+});
 
 // E-mails são auxiliares: uma falha no Resend nunca deve cancelar uma ação da loja.
 async function enviarEmail({ para, assunto, texto, tipo = "automatico" }) {
@@ -107,6 +139,14 @@ if (DATABASE_URL) {
     connectionString: DATABASE_URL,
     ssl: { rejectUnauthorized: false }, // o Neon exige conexão segura
     max: 5, // plano grátis: poucas conexões ao mesmo tempo
+    // Timeouts para o banco fora do ar não travar a loja para sempre.
+    // A publicação de jogo grande relaxa o statement_timeout só na
+    // transação dela (SET LOCAL), para upload não quebrar.
+    connectionTimeoutMillis: parseInt(process.env.DB_CONNECTION_TIMEOUT_MS || "10000", 10) || 10000,
+    query_timeout: parseInt(process.env.DB_QUERY_TIMEOUT_MS || "60000", 10) || 60000,
+    statement_timeout: parseInt(process.env.DB_STATEMENT_TIMEOUT_MS || "60000", 10) || 60000,
+    idleTimeoutMillis: 30000,
+    keepAlive: true,
   });
   pool.on("error", (erro) => console.error("Erro no banco (conexão perdida):", erro.message));
 }
@@ -134,6 +174,34 @@ const migracaoEmails = pool
     )`).then(() => pool.query("CREATE INDEX IF NOT EXISTS idx_email_logs_criado ON email_logs (criado_em DESC)"))
     .catch((erro) => { console.error("Falha na migração do histórico de e-mails; servidor continuará em manutenção:", erro.message); })
   : Promise.resolve();
+// Migração automática e idempotente (1.2.0): atualização de jogo
+// aprovado vira versão PENDENTE sem derrubar a publicada.
+// - versoes_jogo.status: 'publicada' (existentes), 'pendente', 'recusada'
+// - jogos.pendente_dados: metadados da atualização aguardando revisão
+// - jogos.tem_pendente / pendente_motivo
+// Também garante galeria_urls/trailer_url/arquivos_jogo (antes só na
+// migration manual) e a tabela de idempotência das curtidas.
+const migracaoVersoesPendentes = pool
+  ? (async () => {
+      const passos = [
+        "ALTER TABLE jogos ADD COLUMN IF NOT EXISTS galeria_urls TEXT[] NOT NULL DEFAULT '{}'",
+        "ALTER TABLE jogos ADD COLUMN IF NOT EXISTS trailer_url TEXT",
+        "CREATE TABLE IF NOT EXISTS arquivos_jogo (id SERIAL PRIMARY KEY, jogo_id INTEGER NOT NULL REFERENCES jogos(id) ON DELETE CASCADE, plataforma TEXT NOT NULL CHECK (plataforma IN ('Windows','Linux','Android')), nome_arquivo TEXT NOT NULL, tamanho_bytes BIGINT NOT NULL DEFAULT 0, tipo_mime TEXT NOT NULL DEFAULT 'application/octet-stream', conteudo BYTEA NOT NULL, numero_versao INTEGER NOT NULL DEFAULT 1, ativo BOOLEAN NOT NULL DEFAULT TRUE, criado_em TIMESTAMPTZ NOT NULL DEFAULT now())",
+        "ALTER TABLE versoes_jogo ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'publicada'",
+        "DO $$ BEGIN ALTER TABLE versoes_jogo ADD CONSTRAINT versoes_jogo_status_check CHECK (status IN ('publicada','pendente','recusada')); EXCEPTION WHEN duplicate_object THEN NULL; END $$",
+        "ALTER TABLE jogos ADD COLUMN IF NOT EXISTS pendente_dados JSONB",
+        "ALTER TABLE jogos ADD COLUMN IF NOT EXISTS tem_pendente BOOLEAN NOT NULL DEFAULT FALSE",
+        "ALTER TABLE jogos ADD COLUMN IF NOT EXISTS pendente_motivo TEXT",
+        "CREATE INDEX IF NOT EXISTS idx_versoes_jogo_status ON versoes_jogo (jogo_id, status, numero DESC)",
+        "CREATE TABLE IF NOT EXISTS curtidas_idempotencia (jogo_id INTEGER NOT NULL REFERENCES jogos(id) ON DELETE CASCADE, aparelho TEXT NOT NULL, idempotency_key TEXT NOT NULL, curtido BOOLEAN NOT NULL, total_curtidas INTEGER NOT NULL DEFAULT 0, criado_em TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (jogo_id, aparelho, idempotency_key))",
+        // Jogos antigos ainda não aprovados: a versão mais recente é a
+        // que está esperando revisão, não uma publicada.
+        "UPDATE versoes_jogo v SET status = 'pendente' FROM jogos j WHERE v.jogo_id = j.id AND j.revisao_status <> 'aprovado' AND v.status = 'publicada' AND v.numero = (SELECT MAX(v2.numero) FROM versoes_jogo v2 WHERE v2.jogo_id = j.id) AND NOT EXISTS (SELECT 1 FROM versoes_jogo v3 WHERE v3.jogo_id = j.id AND v3.status = 'pendente')",
+        "UPDATE jogos j SET tem_pendente = TRUE WHERE j.tem_pendente = FALSE AND EXISTS (SELECT 1 FROM versoes_jogo v WHERE v.jogo_id = j.id AND v.status = 'pendente')",
+      ];
+      for (const sql of passos) await pool.query(sql);
+    })().catch((erro) => { console.error("Falha na migração de versões pendentes; servidor continuará em manutenção:", erro.message); })
+  : Promise.resolve();
 async function registrarEmailLog(dados) {
   if (!pool) return;
   try {
@@ -150,6 +218,57 @@ function bancoOuErro(res) {
     return null;
   }
   return pool;
+}
+
+// ------------------------------------------------------------
+// WX Database (opcional, desligado por padrão).
+// O Postgres/Neon continua sendo a fonte oficial da loja; nada aqui
+// bloqueia o fluxo principal se o Database cair ou não estiver
+// configurado. Rotas usadas são só as documentadas em docs/API.md
+// do WX Database: GET /api/health e GET /api/v1/store/vitrine.
+// NÃO existe na API documentada uma rota de ingestão/espelho de
+// eventos (game.approved etc. são eventos que o Database emite por
+// webhook quando o jogo muda LÁ dentro). Por isso o espelho de
+// eventos fica como contrato pendente, registrado em log, sem
+// inventar endpoint nem fingir que espelhou.
+// ------------------------------------------------------------
+function wxDatabaseConfigurado() {
+  if (!WX_DATABASE_URL) return false;
+  try {
+    const u = new URL(WX_DATABASE_URL);
+    return u.protocol === "https:" || (u.protocol === "http:" && ["localhost", "127.0.0.1"].includes(u.hostname));
+  } catch { return false; }
+}
+async function wxDatabaseFetch(caminho) {
+  // 2 tentativas no total, backoff curto, timeout por tentativa.
+  let ultimoErro = null;
+  for (let tentativa = 1; tentativa <= 2; tentativa++) {
+    const controle = new AbortController();
+    const relogio = setTimeout(() => controle.abort(), WX_DATABASE_TIMEOUT_MS);
+    try {
+      const headers = { Accept: "application/json" };
+      if (WX_DATABASE_API_KEY) headers.Authorization = `Bearer ${WX_DATABASE_API_KEY}`;
+      const resposta = await fetch(WX_DATABASE_URL + caminho, { headers, signal: controle.signal });
+      if (resposta.status >= 500 && tentativa < 2) { ultimoErro = new Error(`http_${resposta.status}`); }
+      else return resposta;
+    } catch (erro) {
+      ultimoErro = erro;
+      if (tentativa >= 2) throw erro;
+    } finally { clearTimeout(relogio); }
+    await new Promise((resolve) => setTimeout(resolve, 300 * tentativa));
+  }
+  throw ultimoErro || new Error("wx_database_indisponivel");
+}
+function espelharEventoWxDatabase(tipo, dados) {
+  // Nunca bloqueia nem quebra o fluxo principal.
+  try {
+    if (!wxDatabaseConfigurado()) return { espelhado: false, motivo: "nao_configurado" };
+    console.warn(`[wx-database] Evento ${tipo} do jogo ${dados && dados.jogo_id} NÃO espelhado: contrato de espelho pendente (a API documentada não tem rota de ingestão de eventos). A loja segue normal no Postgres.`);
+    return { espelhado: false, motivo: "contrato_pendente" };
+  } catch (erro) {
+    console.error("[wx-database] Falha ao registrar evento (loja segue normal):", erro.message);
+    return { espelhado: false, motivo: "erro" };
+  }
 }
 
 // ------------------------------------------------------------
@@ -176,12 +295,15 @@ function lerSessao(req) {
   const partes = valor.split(".");
   if (partes.length !== 3) return null;
   const [estudioId, expira, assinatura] = partes;
-  if (assinar(`${estudioId}.${expira}`) !== assinatura) return null; // assinatura falsa
+  if (!/^\d+$/.test(estudioId) || !/^\d+$/.test(expira)) return null;
+  const esperada = Buffer.from(assinar(`${estudioId}.${expira}`), "utf8");
+  const recebida = Buffer.from(String(assinatura), "utf8");
+  if (esperada.length !== recebida.length || !crypto.timingSafeEqual(esperada, recebida)) return null; // assinatura falsa
   if (Date.now() > Number(expira)) return null; // vencido
   return { estudioId: Number(estudioId) };
 }
 function cookieSessao(valor, maxAgeSegundos) {
-  const seguro = BASE_URL.startsWith("https://") ? "; Secure" : "";
+  const seguro = COOKIE_SEGURO ? "; Secure" : "";
   return `wxstore_sessao=${encodeURIComponent(valor)}; HttpOnly; Path=/; Max-Age=${maxAgeSegundos}; SameSite=Lax${seguro}`;
 }
 // Cookie de login: SÓ fica guardado no telefone se a pessoa aceitou
@@ -191,7 +313,7 @@ function cookieSessao(valor, maxAgeSegundos) {
 function cookieLogin(estudioId, aceitouCookies) {
   const valor = criarCookieSessao(estudioId);
   if (aceitouCookies) return cookieSessao(valor, 90 * 24 * 60 * 60); // 90 dias guardado
-  const seguro = BASE_URL.startsWith("https://") ? "; Secure" : "";
+  const seguro = COOKIE_SEGURO ? "; Secure" : "";
   return `wxstore_sessao=${encodeURIComponent(valor)}; HttpOnly; Path=/; SameSite=Lax${seguro}`;
 }
 function aceitouCookiesNoPedido(req) {
@@ -229,8 +351,44 @@ function muitosPlaysDoMesmoIp(ip) {
   return lista.length > 20;
 }
 function hashIp(req) {
-  const ip = (req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").toString().split(",")[0].trim();
+  // req.ip já considera o proxy do Render (trust proxy = 1) e não
+  // aceita x-forwarded-for forjado direto pelo cliente.
+  const ip = String(req.ip || req.socket.remoteAddress || "");
   return crypto.createHash("sha256").update(ip).digest("hex").slice(0, 32);
+}
+
+// Limite de taxa simples em memória, por chave (IP ou IP+aparelho).
+// Retorna true quando passou do limite nesta janela.
+const baldesTaxa = new Map(); // chave -> [horários]
+function passouDoLimite(chave, maximo, janelaMs) {
+  const agora = Date.now();
+  const lista = (baldesTaxa.get(chave) || []).filter((t) => agora - t < janelaMs);
+  lista.push(agora);
+  baldesTaxa.set(chave, lista);
+  if (baldesTaxa.size > 10000) {
+    for (const [k, v] of baldesTaxa) if (!v.length || agora - v[v.length - 1] >= janelaMs) baldesTaxa.delete(k);
+  }
+  return lista.length > maximo;
+}
+function ipDoPedido(req) { return String(req.ip || req.socket.remoteAddress || "sem-ip"); }
+
+// Valida :id numérico das rotas. Retorna o número ou null (já respondeu 400).
+function idDaRota(req, res, textoPuro) {
+  const bruto = String(req.params.id || "");
+  if (!/^\d{1,10}$/.test(bruto) || Number(bruto) <= 0) {
+    if (textoPuro) res.status(400).send("Identificador inválido.");
+    else res.status(400).json({ erro: "Identificador inválido." });
+    return null;
+  }
+  return Number(bruto);
+}
+
+// Cabeçalhos do jogo de terceiro: mesmo em navegação direta (fora do
+// iframe), o HTML roda em origem opaca, sem acesso aos cookies da loja.
+function cabecalhosJogoTerceiro(res) {
+  res.setHeader("Content-Security-Policy", "sandbox allow-scripts allow-forms allow-pointer-lock");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
 }
 
 // ------------------------------------------------------------
@@ -300,15 +458,27 @@ function agruparJogosDuplicados(linhas, modo) {
 // texto do HTML, ou null se o .zip não tiver index.html nenhum.
 // Se o .zip estiver inválido ou corrompido, joga erro (quem chama
 // responde 500 em português simples).
+const MAX_INDEX_HTML_BYTES = 50 * 1024 * 1024; // teto do index.html descompactado (zip bomb)
 function extrairIndexDoZip(bufferZip) {
   const zip = new AdmZip(bufferZip);
   const entradas = zip.getEntries();
+  if (entradas.length > 2000) {
+    const erro = new Error("zip_com_arquivos_demais"); erro.code = "ZIP_MUITO_GRANDE"; throw erro;
+  }
   let entrada = entradas.find((e) => !e.isDirectory && e.entryName === "index.html");
   if (!entrada) {
     entrada = entradas.find((e) => !e.isDirectory && /(^|\/)index\.html$/i.test(e.entryName));
   }
   if (!entrada) return null;
-  return zip.readAsText(entrada);
+  const tamanhoDeclarado = entrada.header && Number(entrada.header.size);
+  if (Number.isFinite(tamanhoDeclarado) && tamanhoDeclarado > MAX_INDEX_HTML_BYTES) {
+    const erro = new Error("index_html_muito_grande"); erro.code = "ZIP_MUITO_GRANDE"; throw erro;
+  }
+  const html = zip.readAsText(entrada);
+  if (Buffer.byteLength(html, "utf8") > MAX_INDEX_HTML_BYTES) {
+    const erro = new Error("index_html_muito_grande"); erro.code = "ZIP_MUITO_GRANDE"; throw erro;
+  }
+  return html;
 }
 
 // Uploads: limites por plataforma e proteção para não acumular vários arquivos grandes na RAM.
@@ -429,6 +599,40 @@ app.get("/saude", async (req, res) => {
   res.json({ ok: true, servico: "wx-store", banco, hora: new Date().toISOString() });
 });
 
+// Saúde da integração opcional com o WX Database. Público e sem
+// segredo: só diz se está configurado, ok, versão e latência.
+// Desligado (sem WX_DATABASE_URL) responde 200 com configurado:false,
+// para não alarmar monitoramento por uma integração opcional.
+app.get("/saude/wx-database", async (req, res) => {
+  if (!wxDatabaseConfigurado()) {
+    return res.json({ ok: false, configurado: false, servico: "wx-database", estado: "nao_configurado", mensagem: "Integração opcional desligada. A loja segue no Postgres." });
+  }
+  const inicio = Date.now();
+  try {
+    const saudeResp = await wxDatabaseFetch("/api/health");
+    const saude = await saudeResp.json().catch(() => ({}));
+    let vitrineJogos = null;
+    try {
+      const vitrineResp = await wxDatabaseFetch("/api/v1/store/vitrine");
+      if (vitrineResp.ok) {
+        const vitrine = await vitrineResp.json().catch(() => null);
+        const lista = Array.isArray(vitrine) ? vitrine : (vitrine && (vitrine.jogos || vitrine.games || vitrine.records || vitrine.items));
+        if (Array.isArray(lista)) vitrineJogos = lista.length;
+        else if (vitrine && Number.isFinite(Number(vitrine.total))) vitrineJogos = Number(vitrine.total);
+      }
+    } catch { /* vitrine é leitura auxiliar; saúde manda no ok */ }
+    const ok = saudeResp.ok;
+    return res.status(ok ? 200 : 503).json({
+      ok, configurado: true, servico: "wx-database", estado: ok ? "ok" : "erro",
+      versao: saude.version || saude.versao || null,
+      latencia_ms: Date.now() - inicio, vitrine_jogos: vitrineJogos,
+    });
+  } catch (erro) {
+    console.error("[wx-database] Saúde falhou (loja segue normal):", erro.message);
+    return res.status(503).json({ ok: false, configurado: true, servico: "wx-database", estado: "indisponivel", latencia_ms: Date.now() - inicio });
+  }
+});
+
 // ------------------------------------------------------------
 // Loja (páginas)
 // ------------------------------------------------------------
@@ -484,16 +688,35 @@ app.get("/ads.txt", (req, res) => res.sendFile(path.join(__dirname, "public", "a
 // ou recusado não aparece na vitrine para ninguém.
 const cacheListasJogos = new Map();
 const cacheJogosHtml = new Map();
+// Invalida os caches em toda mutação relevante. Por padrão mantém a
+// última vitrine como reserva (stale) para servir se o banco cair;
+// apagarStale=true quando o jogo saiu do ar/foi apagado/recusado,
+// para a reserva não ressuscitar jogo que não deve aparecer.
+function invalidarCachesJogos(id, apagarStale) {
+  if (apagarStale) cacheListasJogos.clear();
+  else for (const entrada of cacheListasJogos.values()) entrada.expira = 0;
+  if (id !== undefined && id !== null) cacheJogosHtml.delete(String(id));
+  else cacheJogosHtml.clear();
+}
 
 app.get("/api/jogos", async (req, res) => {
-  const db = bancoOuErro(res); if (!db) return;
   const chaveCache = JSON.stringify({ categoria: req.query.categoria || "", busca: req.query.busca || "" });
   const cache = cacheListasJogos.get(chaveCache);
   if (cache && cache.expira > Date.now()) {
     res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=120");
     return res.json(cache.dados);
   }
+  if (!pool) {
+    if (cache) {
+      res.setHeader("X-WX-Vitrine", "stale");
+      res.setHeader("Cache-Control", "no-cache");
+      return res.json({ ...cache.dados, stale: true, aviso: "Mostrando a última vitrine guardada; o banco está temporariamente indisponível." });
+    }
+    return res.status(503).json({ erro: "A vitrine está temporariamente indisponível. Tente de novo em instantes." });
+  }
+  const db = pool;
   try {
+    await migracaoVersoesPendentes;
     const { categoria, busca } = req.query;
     const condicoes = ["j.status = 'no_ar'", "j.revisao_status = 'aprovado'"];
     const valores = [];
@@ -503,10 +726,10 @@ app.get("/api/jogos", async (req, res) => {
     const r = await db.query(
       `SELECT j.id, j.estudio_id, j.nome, j.descricao, j.categoria, j.como_jogar, j.idade_recomendada, j.controle, j.icone_url, j.banner_url,
               ARRAY_REMOVE(ARRAY[
-                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.tipo_arquivo IN ('html','zip')) THEN 'Navegador' END,
-                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.tipo_arquivo='windows') THEN 'Windows' END,
-                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.tipo_arquivo='android') THEN 'Android' END,
-                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.tipo_arquivo='linux') THEN 'Linux' END
+                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.status = 'publicada' AND vv.tipo_arquivo IN ('html','zip')) THEN 'Navegador' END,
+                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.status = 'publicada' AND vv.tipo_arquivo='windows') THEN 'Windows' END,
+                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.status = 'publicada' AND vv.tipo_arquivo='android') THEN 'Android' END,
+                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.status = 'publicada' AND vv.tipo_arquivo='linux') THEN 'Linux' END
               ], NULL) AS plataformas,
               j.criado_em, e.nome AS estudio,
               (SELECT COUNT(*) FROM curtidas c WHERE c.jogo_id = j.id) AS curtidas,
@@ -525,38 +748,67 @@ app.get("/api/jogos", async (req, res) => {
     res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=120");
     res.json(dadosResposta);
   } catch (erro) {
-    console.error("ERRO AO LISTAR JOGOS:", erro);
-    res.status(500).json({ erro: "Não deu para listar os jogos." });
+    console.error("ERRO AO LISTAR JOGOS:", erro.message);
+    const stale = cacheListasJogos.get(chaveCache);
+    if (stale) {
+      res.setHeader("X-WX-Vitrine", "stale");
+      res.setHeader("Cache-Control", "no-cache");
+      return res.json({ ...stale.dados, stale: true, aviso: "Mostrando a última vitrine guardada; o banco está temporariamente indisponível." });
+    }
+    return res.status(503).json({ erro: "A vitrine está temporariamente indisponível. Tente de novo em instantes." });
   }
 });
 
 // Ver um jogo (?jogo=id na página, ou /api/jogos/3 aqui).
 app.get("/api/jogos/:id", async (req, res) => {
+  const id = idDaRota(req, res); if (id === null) return;
   const db = bancoOuErro(res); if (!db) return;
   try {
+    await migracaoVersoesPendentes;
     const r = await db.query(
       `SELECT j.id, j.estudio_id, j.nome, j.descricao, j.categoria, j.como_jogar, j.idade_recomendada, j.controle, j.jogadores, j.tem_som, j.funciona_offline, j.versao_jogo, j.icone_url, j.banner_url, j.galeria_urls, j.trailer_url,
               ARRAY_REMOVE(ARRAY[
-                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.tipo_arquivo IN ('html','zip')) THEN 'Navegador' END,
-                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.tipo_arquivo='windows') THEN 'Windows' END,
-                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.tipo_arquivo='android') THEN 'Android' END,
-                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.tipo_arquivo='linux') THEN 'Linux' END
+                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.status = 'publicada' AND vv.tipo_arquivo IN ('html','zip')) THEN 'Navegador' END,
+                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.status = 'publicada' AND vv.tipo_arquivo='windows') THEN 'Windows' END,
+                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.status = 'publicada' AND vv.tipo_arquivo='android') THEN 'Android' END,
+                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.status = 'publicada' AND vv.tipo_arquivo='linux') THEN 'Linux' END
               ], NULL) AS plataformas,
-              j.status, j.revisao_status, j.revisao_motivo, j.revisado_em, j.criado_em, e.nome AS estudio,
+              ARRAY_REMOVE(ARRAY[
+                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.status = 'pendente' AND vv.tipo_arquivo IN ('html','zip')) THEN 'Navegador' END,
+                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.status = 'pendente' AND vv.tipo_arquivo='windows') THEN 'Windows' END,
+                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.status = 'pendente' AND vv.tipo_arquivo='android') THEN 'Android' END,
+                CASE WHEN EXISTS (SELECT 1 FROM versoes_jogo vv WHERE vv.jogo_id=j.id AND vv.status = 'pendente' AND vv.tipo_arquivo='linux') THEN 'Linux' END
+              ], NULL) AS plataformas_pendentes,
+              j.status, j.revisao_status, j.revisao_motivo, j.revisado_em, j.tem_pendente, j.pendente_motivo, j.criado_em, e.nome AS estudio,
               (SELECT COUNT(*) FROM curtidas c WHERE c.jogo_id = j.id) AS curtidas,
               (SELECT COUNT(*) FROM plays p WHERE p.jogo_id = j.id AND p.valido) AS plays,
-              (SELECT numero FROM versoes_jogo v WHERE v.jogo_id = j.id ORDER BY numero DESC LIMIT 1) AS versao_atual
+              (SELECT numero FROM versoes_jogo v WHERE v.jogo_id = j.id AND v.status = 'publicada' ORDER BY numero DESC LIMIT 1) AS versao_atual,
+              (SELECT numero FROM versoes_jogo v WHERE v.jogo_id = j.id AND v.status = 'pendente' ORDER BY numero DESC LIMIT 1) AS versao_pendente
        FROM jogos j JOIN estudios e ON e.id = j.estudio_id WHERE j.id = $1`,
-      [req.params.id]);
+      [id]);
     if (!r.rows[0]) return res.status(404).json({ erro: "Jogo não encontrado." });
-    if (r.rows[0].status !== "no_ar" || r.rows[0].revisao_status !== "aprovado") {
+    const estudio = await estudioDaSessao(req).catch(() => null);
+    const podeVerTudo = Boolean(estudio && (estudio.id === r.rows[0].estudio_id || estudio.email.toLowerCase() === DONA_EMAIL));
+    if ((r.rows[0].status !== "no_ar" || r.rows[0].revisao_status !== "aprovado") && !podeVerTudo) {
       // Jogo fora do ar, oculto, em revisão ou recusado: só o próprio
       // estúdio ou a dona vê (o estúdio vê o motivo da recusa, se tiver).
-      const estudio = await estudioDaSessao(req).catch(() => null);
-      const podeVer = estudio && (estudio.id === r.rows[0].estudio_id || estudio.email.toLowerCase() === DONA_EMAIL);
-      if (!podeVer) return res.status(404).json({ erro: "Jogo não encontrado." });
+      return res.status(404).json({ erro: "Jogo não encontrado." });
     }
-    res.json({ jogo: r.rows[0] });
+    const jogo = r.rows[0];
+    if (podeVerTudo && Array.isArray(jogo.plataformas_pendentes)) {
+      // Dona/estúdio enxergam também a plataforma da versão pendente,
+      // para conseguir testar jogo ainda não aprovado pelo detalhe.
+      jogo.plataformas = [...new Set([...(jogo.plataformas || []), ...jogo.plataformas_pendentes])];
+    }
+    delete jogo.plataformas_pendentes;
+    if (!podeVerTudo) {
+      // Visitante vê só a versão publicada: nada de pendência/motivos.
+      delete jogo.tem_pendente;
+      delete jogo.pendente_motivo;
+      delete jogo.versao_pendente;
+      jogo.revisao_motivo = null;
+    }
+    res.json({ jogo });
   } catch (erro) { res.status(500).json({ erro: "Não deu para abrir o jogo." }); }
 });
 
@@ -568,19 +820,28 @@ app.get("/api/jogos/:id", async (req, res) => {
 // jogar um jogo em revisão, para testar antes de aprovar. Mais
 // ninguém consegue.
 app.get("/api/jogos/:id/jogar", async (req, res) => {
+  cabecalhosJogoTerceiro(res);
+  const id = idDaRota(req, res, true); if (id === null) return;
   const db = bancoOuErro(res); if (!db) return;
   try {
-    const jogo = await db.query("SELECT estudio_id, status, revisao_status FROM jogos WHERE id = $1", [req.params.id]);
+    await migracaoVersoesPendentes;
+    const jogo = await db.query("SELECT estudio_id, status, revisao_status, tem_pendente FROM jogos WHERE id = $1", [id]);
     if (!jogo.rows[0]) return res.status(404).send("Jogo não encontrado ou fora do ar.");
     const j = jogo.rows[0];
     const liberado = j.status === "no_ar" && j.revisao_status === "aprovado";
-    if (!liberado) {
+    // Público joga sempre a última versão PUBLICADA. A pendente só com
+    // ?pendente=1 e login do próprio estúdio ou da dona (teste/revisão).
+    // Jogo ainda não aprovado: só estúdio/dona, e é a pendente que roda.
+    const querPendente = req.query.pendente === "1";
+    let statusVersao = "publicada";
+    if (querPendente || !liberado) {
       const estudio = await estudioDaSessao(req).catch(() => null);
       const podeTestar = estudio && (estudio.id === j.estudio_id || estudio.email.toLowerCase() === DONA_EMAIL);
       if (!podeTestar) return res.status(404).send("Jogo não encontrado ou fora do ar.");
+      statusVersao = "pendente";
     }
-    const chaveHtml = String(req.params.id);
-    const htmlEmCache = liberado ? cacheJogosHtml.get(chaveHtml) : null;
+    const chaveHtml = String(id);
+    const htmlEmCache = liberado && statusVersao === "publicada" ? cacheJogosHtml.get(chaveHtml) : null;
     if (htmlEmCache && htmlEmCache.expira > Date.now()) {
       res.setHeader("Cache-Control", "public, max-age=300");
       res.setHeader("Content-Type", "text/html; charset=utf-8");
@@ -588,18 +849,18 @@ app.get("/api/jogos/:id/jogar", async (req, res) => {
     }
     const r = await db.query(
       `SELECT v.tipo_arquivo, v.nome_arquivo, v.conteudo_html, v.arquivo_zip
-       FROM versoes_jogo v WHERE v.jogo_id = $1 ORDER BY v.numero DESC LIMIT 1`,
-      [req.params.id]);
-    if (!r.rows[0]) return res.status(404).send("Jogo não encontrado ou fora do ar.");
+       FROM versoes_jogo v WHERE v.jogo_id = $1 AND v.status = $2 ORDER BY v.numero DESC LIMIT 1`,
+      [id, statusVersao]);
+    if (!r.rows[0]) return res.status(404).send(statusVersao === "pendente" ? "Não há versão pendente deste jogo para testar." : "Jogo não encontrado ou fora do ar.");
     const v = r.rows[0];
-    if (["windows","android","linux"].includes(v.tipo_arquivo)) return res.redirect(302, "/api/jogos/" + req.params.id + "/baixar");
+    if (["windows","android","linux"].includes(v.tipo_arquivo)) return res.redirect(302, "/api/jogos/" + id + "/baixar" + (statusVersao === "pendente" ? "?pendente=1" : ""));
     if (v.tipo_arquivo === "html") {
       const html = v.conteudo_html || "";
-      if (liberado && Buffer.byteLength(html, "utf8") <= 3 * 1024 * 1024) {
+      if (liberado && statusVersao === "publicada" && Buffer.byteLength(html, "utf8") <= 3 * 1024 * 1024) {
         cacheJogosHtml.set(chaveHtml, { html, expira: Date.now() + 10 * 60 * 1000 });
         if (cacheJogosHtml.size > 10) cacheJogosHtml.delete(cacheJogosHtml.keys().next().value);
       }
-      res.setHeader("Cache-Control", "public, max-age=300");
+      res.setHeader("Cache-Control", statusVersao === "publicada" ? "public, max-age=300" : "no-store");
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       return res.send(html);
     }
@@ -609,58 +870,106 @@ app.get("/api/jogos/:id/jogar", async (req, res) => {
     try {
       htmlDoZip = extrairIndexDoZip(v.arquivo_zip);
     } catch (erro) {
+      if (erro.code === "ZIP_MUITO_GRANDE") return res.status(413).send("O jogo é grande demais para abrir no navegador.");
       return res.status(500).send("Não deu para abrir o jogo. O arquivo .zip parece estar estragado.");
     }
     if (htmlDoZip === null) {
       return res.status(404).send("Esse jogo não tem um arquivo index.html dentro do .zip.");
     }
-    if (liberado && Buffer.byteLength(htmlDoZip, "utf8") <= 3 * 1024 * 1024) {
+    if (liberado && statusVersao === "publicada" && Buffer.byteLength(htmlDoZip, "utf8") <= 3 * 1024 * 1024) {
       cacheJogosHtml.set(chaveHtml, { html: htmlDoZip, expira: Date.now() + 10 * 60 * 1000 });
       if (cacheJogosHtml.size > 10) cacheJogosHtml.delete(cacheJogosHtml.keys().next().value);
     }
-    res.setHeader("Cache-Control", "public, max-age=300");
+    res.setHeader("Cache-Control", statusVersao === "publicada" ? "public, max-age=300" : "no-store");
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     return res.send(htmlDoZip);
-  } catch (erro) { res.status(500).send("Não deu para abrir o jogo."); }
+  } catch (erro) { if (!res.headersSent) return res.status(500).send("Não deu para abrir o jogo."); }
 });
 
 
 // Download de executáveis: só disponibiliza jogos aprovados na vitrine.
 app.get("/api/jogos/:id/baixar", async (req, res) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  const id = idDaRota(req, res, true); if (id === null) return;
   const db = bancoOuErro(res); if (!db) return;
   try {
-    const jr = await db.query("SELECT estudio_id,status,revisao_status FROM jogos WHERE id=$1", [req.params.id]);
+    await migracaoVersoesPendentes;
+    const jr = await db.query("SELECT estudio_id,status,revisao_status FROM jogos WHERE id=$1", [id]);
     if (!jr.rows[0]) return res.status(404).send("Jogo não encontrado.");
     const j = jr.rows[0];
-    if (j.status !== "no_ar" || j.revisao_status !== "aprovado") {
+    const liberado = j.status === "no_ar" && j.revisao_status === "aprovado";
+    let statusVersao = "publicada";
+    if (req.query.pendente === "1" || !liberado) {
       const estudio = await estudioDaSessao(req).catch(() => null);
       if (!estudio || (estudio.id !== j.estudio_id && estudio.email.toLowerCase() !== DONA_EMAIL)) return res.status(404).send("Jogo não encontrado.");
+      statusVersao = "pendente";
     }
-    const r = await db.query("SELECT tipo_arquivo,nome_arquivo,arquivo_zip,arquivo_url FROM versoes_jogo WHERE jogo_id=$1 ORDER BY numero DESC LIMIT 1", [req.params.id]);
+    const r = await db.query("SELECT tipo_arquivo,nome_arquivo,arquivo_zip,arquivo_url FROM versoes_jogo WHERE jogo_id=$1 AND status=$2 ORDER BY numero DESC LIMIT 1", [id, statusVersao]);
     if (!r.rows[0] || !["windows","android","linux"].includes(r.rows[0].tipo_arquivo)) return res.status(400).send("Este jogo não é um executável.");
-    const v = r.rows[0], nome = String(v.nome_arquivo || "jogo").replace(/[\\r\\n"]/g, "_");
+    const v = r.rows[0], nome = String(v.nome_arquivo || "jogo").replace(/[\\/\r\n"]/g, "_");
     if (v.arquivo_url) return res.redirect(302, v.arquivo_url);
     res.setHeader("Content-Type", "application/octet-stream");
     res.setHeader("Content-Disposition", "attachment; filename=\"" + nome + "\"");
     res.setHeader("Content-Length", String(v.arquivo_zip ? v.arquivo_zip.length : 0));
     return res.send(v.arquivo_zip);
-  } catch (erro) { return res.status(500).send("Não foi possível baixar o jogo."); }
+  } catch (erro) { if (!res.headersSent) return res.status(500).send("Não foi possível baixar o jogo."); }
 });
 
 // Curtir (ou tirar a curtida). Precisa do código do aparelho.
 app.post("/api/jogos/:id/curtir", async (req, res) => {
-  const db = bancoOuErro(res); if (!db) return;
-  const aparelho = String(req.body.aparelho || "").trim().slice(0, 128);
+  const id = idDaRota(req, res); if (id === null) return;
+  if (passouDoLimite(`curtir:${ipDoPedido(req)}`, 60, 60 * 1000)) {
+    return res.status(429).json({ erro: "Muitas curtidas seguidas. Espere um pouco." });
+  }
+  const aparelho = String((req.body && req.body.aparelho) || "").trim().slice(0, 128);
+  const chaveIdempotencia = String((req.body && req.body.idempotency_key) || "").trim().slice(0, 128) || null;
   if (!aparelho) return res.status(400).json({ erro: "Falta o código do aparelho." });
+  const db = bancoOuErro(res); if (!db) return;
+  await migracaoVersoesPendentes;
+  const client = await db.connect();
   try {
-    const existe = await db.query("SELECT id FROM curtidas WHERE jogo_id = $1 AND aparelho = $2", [req.params.id, aparelho]);
-    if (existe.rows[0]) {
-      await db.query("DELETE FROM curtidas WHERE id = $1", [existe.rows[0].id]);
-      return res.json({ curtido: false });
+    await client.query("BEGIN");
+    // Trava por jogo+aparelho: toggle atômico, sem corrida select+insert.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`curtir:${id}:${aparelho}`]);
+    const jogo = await client.query("SELECT id FROM jogos WHERE id = $1 AND status = 'no_ar' AND revisao_status = 'aprovado'", [id]);
+    if (!jogo.rows[0]) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ erro: "Jogo não encontrado ou fora do ar." });
     }
-    await db.query("INSERT INTO curtidas (jogo_id, aparelho) VALUES ($1, $2)", [req.params.id, aparelho]);
-    res.json({ curtido: true });
-  } catch (erro) { res.status(500).json({ erro: "Não deu para curtir agora." }); }
+    if (chaveIdempotencia) {
+      const repetida = await client.query(
+        "SELECT curtido, total_curtidas FROM curtidas_idempotencia WHERE jogo_id = $1 AND aparelho = $2 AND idempotency_key = $3",
+        [id, aparelho, chaveIdempotencia]);
+      if (repetida.rows[0]) {
+        await client.query("COMMIT");
+        const total = Number(repetida.rows[0].total_curtidas) || 0;
+        return res.json({ curtido: repetida.rows[0].curtido, total_curtidas: total, curtidas: total, idempotente: true });
+      }
+    }
+    const apagada = await client.query("DELETE FROM curtidas WHERE jogo_id = $1 AND aparelho = $2 RETURNING id", [id, aparelho]);
+    let curtido = false;
+    if (!apagada.rows[0]) {
+      const inserida = await client.query(
+        "INSERT INTO curtidas (jogo_id, aparelho) VALUES ($1, $2) ON CONFLICT (jogo_id, aparelho) DO NOTHING RETURNING id",
+        [id, aparelho]);
+      curtido = Boolean(inserida.rows[0]);
+    }
+    const totalR = await client.query("SELECT COUNT(*) AS total FROM curtidas WHERE jogo_id = $1", [id]);
+    const total = Number(totalR.rows[0].total) || 0;
+    if (chaveIdempotencia) {
+      await client.query(
+        "INSERT INTO curtidas_idempotencia (jogo_id, aparelho, idempotency_key, curtido, total_curtidas) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING",
+        [id, aparelho, chaveIdempotencia, curtido, total]);
+    }
+    await client.query("COMMIT");
+    invalidarCachesJogos(id, false);
+    espelharEventoWxDatabase("game.likes_changed", { jogo_id: id, total_curtidas: total });
+    return res.json({ curtido, total_curtidas: total, curtidas: total });
+  } catch (erro) {
+    await client.query("ROLLBACK").catch(() => {});
+    return res.status(500).json({ erro: "Não deu para curtir agora." });
+  } finally { client.release(); }
 });
 
 // Registrar play. SÓ VALE se segundos >= 30. O navegador do jogador
@@ -668,30 +977,35 @@ app.post("/api/jogos/:id/curtir", async (req, res) => {
 // sozinha quando a pessoa joga). Anti-fraude: 1 play por aparelho, por
 // jogo, por dia; no máximo 20 plays por endereço de internet por hora.
 app.post("/api/jogos/:id/play", async (req, res) => {
+  const id = idDaRota(req, res); if (id === null) return;
   const db = bancoOuErro(res); if (!db) return;
-  const aparelho = String(req.body.aparelho || "").trim().slice(0, 128);
-  const segundos = Math.max(0, parseInt(req.body.segundos || "0", 10) || 0);
+  const aparelho = String((req.body && req.body.aparelho) || "").trim().slice(0, 128);
+  const segundos = Math.max(0, parseInt((req.body && req.body.segundos) || "0", 10) || 0);
   if (!aparelho) return res.status(400).json({ erro: "Falta o código do aparelho." });
   if (muitosPlaysDoMesmoIp(req.ip)) return res.status(429).json({ erro: "Muitos plays seguidos. Espere um pouco." });
   const ipHash = hashIp(req);
   try {
-    const jogo = await db.query("SELECT id, estudio_id FROM jogos WHERE id = $1 AND status = 'no_ar' AND revisao_status = 'aprovado'", [req.params.id]);
+    const jogo = await db.query("SELECT id, estudio_id FROM jogos WHERE id = $1 AND status = 'no_ar' AND revisao_status = 'aprovado'", [id]);
     if (!jogo.rows[0]) return res.status(404).json({ erro: "Jogo não encontrado ou fora do ar." });
-    // Guarda o play. Se o mesmo aparelho já jogou esse jogo hoje,
+    // Guarda o play e a comissão numa operação só (CTE): ou os dois
+    // entram, ou nenhum. Se o mesmo aparelho já jogou esse jogo hoje,
     // o banco barra (UNIQUE) e a gente só avisa que já contou.
     const valido = segundos >= SEGUNDOS_MINIMOS_PLAY;
     const r = await db.query(
-      `INSERT INTO plays (jogo_id, aparelho, segundos, valido, ip_hash)
-       VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (jogo_id, aparelho, dia) DO NOTHING RETURNING id`,
-      [req.params.id, aparelho, segundos, valido, ipHash]);
-    if (!r.rows[0]) return res.json({ contou: false, motivo: "Esse aparelho já contou um play neste jogo hoje." });
-    if (!valido) return res.json({ contou: false, motivo: `Só conta depois de ${SEGUNDOS_MINIMOS_PLAY} segundos de jogo.` });
-    // Play válido: cria o lançamento da comissão (amadurecendo 7 dias).
-    await db.query(
-      `INSERT INTO comissao (estudio_id, jogo_id, play_id, valor_centavos, data_liberacao)
-       VALUES ($1, $2, $3, $4, CURRENT_DATE + INTERVAL '7 days')`,
-      [jogo.rows[0].estudio_id, req.params.id, r.rows[0].id, VALOR_PLAY_CENTAVOS]);
+      `WITH novo_play AS (
+         INSERT INTO plays (jogo_id, aparelho, segundos, valido, ip_hash)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (jogo_id, aparelho, dia) DO NOTHING RETURNING id, valido
+       ), nova_comissao AS (
+         INSERT INTO comissao (estudio_id, jogo_id, play_id, valor_centavos, data_liberacao)
+         SELECT $6, $1, id, $7, CURRENT_DATE + INTERVAL '7 days' FROM novo_play WHERE valido
+         RETURNING id
+       )
+       SELECT (SELECT id FROM novo_play) AS play_id, (SELECT valido FROM novo_play) AS valido`,
+      [id, aparelho, segundos, valido, ipHash, jogo.rows[0].estudio_id, VALOR_PLAY_CENTAVOS]);
+    if (!r.rows[0] || !r.rows[0].play_id) return res.json({ contou: false, motivo: "Esse aparelho já contou um play neste jogo hoje." });
+    if (!r.rows[0].valido) return res.json({ contou: false, motivo: `Só conta depois de ${SEGUNDOS_MINIMOS_PLAY} segundos de jogo.` });
+    invalidarCachesJogos(id, false);
     res.json({ contou: true });
   } catch (erro) { res.status(500).json({ erro: "Não deu para registrar o play." }); }
 });
@@ -700,6 +1014,9 @@ app.post("/api/jogos/:id/play", async (req, res) => {
 // API — ESTÚDIO (criar conta, entrar, sair, ver quem sou)
 // ------------------------------------------------------------
 app.post("/api/estudios", async (req, res) => {
+  if (passouDoLimite(`criar-estudio:${ipDoPedido(req)}`, 5, 60 * 60 * 1000)) {
+    return res.status(429).json({ erro: "Muitas criações de estúdio seguidas deste endereço. Espere um pouco e tente de novo." });
+  }
   const db = bancoOuErro(res); if (!db) return;
   const nome = String(req.body.nome || "").trim().slice(0, 100);
   const email = String(req.body.email || "").trim().toLowerCase().slice(0, 200);
@@ -751,6 +1068,9 @@ app.post("/api/estudios", async (req, res) => {
 });
 
 app.post("/api/estudios/entrar", async (req, res) => {
+  if (passouDoLimite(`entrar:${ipDoPedido(req)}`, 10, 15 * 60 * 1000)) {
+    return res.status(429).json({ erro: "Muitas tentativas de entrar seguidas. Espere alguns minutos e tente de novo." });
+  }
   const db = bancoOuErro(res); if (!db) return;
   // Entrada é com o NOME DO ESTÚDIO ou o E-MAIL + senha, num campo só.
   // Se o valor tem @, é e-mail; se não tem, é nome. O e-mail continua
@@ -759,6 +1079,9 @@ app.post("/api/estudios/entrar", async (req, res) => {
   let email = String(req.body.email || "").trim().toLowerCase();
   if (nome.includes("@") && !email) { email = nome.toLowerCase(); nome = ""; }
   const senha = String(req.body.senha || "");
+  if (passouDoLimite(`entrar-conta:${ipDoPedido(req)}:${(nome || email).toLowerCase()}`, 10, 15 * 60 * 1000)) {
+    return res.status(429).json({ erro: "Muitas tentativas de entrar seguidas. Espere alguns minutos e tente de novo." });
+  }
   try {
     let r;
     if (nome) {
@@ -827,8 +1150,13 @@ app.patch("/api/estudios/eu", exigirLogin, async (req, res) => {
 app.get("/api/estudios/eu/jogos", exigirLogin, async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   try {
+    await migracaoVersoesPendentes;
     const r = await db.query(
-      `SELECT j.*, (SELECT COUNT(*) FROM plays p WHERE p.jogo_id = j.id AND p.valido) AS plays,
+      `SELECT j.id, j.estudio_id, j.nome, j.descricao, j.categoria, j.como_jogar, j.idade_recomendada,
+              j.controle, j.jogadores, j.tem_som, j.funciona_offline, j.versao_jogo, j.icone_url, j.banner_url,
+              j.galeria_urls, j.trailer_url, j.status, j.revisao_status, j.revisao_motivo, j.revisado_em,
+              j.tem_pendente, j.pendente_motivo, j.criado_em, j.atualizado_em,
+              (SELECT COUNT(*) FROM plays p WHERE p.jogo_id = j.id AND p.valido) AS plays,
               (SELECT COUNT(*) FROM curtidas c WHERE c.jogo_id = j.id) AS curtidas
        FROM jogos j WHERE j.estudio_id = $1 ORDER BY j.criado_em DESC`, [req.estudio.id]);
     // Jogo duplicado: o mesmo jogo publicado mais de uma vez aparece
@@ -856,28 +1184,32 @@ app.get("/api/estudios/eu/comissao", exigirLogin, async (req, res) => {
 // Pedir saque via Pix (só com saldo disponível acima do mínimo).
 app.post("/api/estudios/eu/saques", exigirLogin, async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
-  const valor = parseInt(req.body.valor_centavos || "0", 10);
-  const chavePix = String(req.body.chave_pix || "").trim().slice(0, 200);
-  const tipoChave = String(req.body.tipo_chave_pix || "outra");
+  const valor = parseInt((req.body && req.body.valor_centavos) || "0", 10);
+  const chavePix = String((req.body && req.body.chave_pix) || "").trim().slice(0, 200);
+  const tipoChave = String((req.body && req.body.tipo_chave_pix) || "outra");
   if (!valor || valor < SAQUE_MINIMO_CENTAVOS) {
     return res.status(400).json({ erro: `O saque mínimo é R$ ${(SAQUE_MINIMO_CENTAVOS / 100).toFixed(2).replace(".", ",")}.` });
   }
   if (!chavePix) return res.status(400).json({ erro: "Digite sua chave Pix." });
+  const client = await db.connect();
   try {
-    const saldo = await db.query(
-      "SELECT COALESCE(SUM(valor_centavos), 0) AS total FROM comissao WHERE estudio_id = $1 AND status = 'disponivel'",
+    await client.query("BEGIN");
+    // Amadureceu? Quem completou 7 dias vira "disponivel" sozinho.
+    await client.query("UPDATE comissao SET status = 'disponivel' WHERE estudio_id = $1 AND status = 'amadurecendo' AND data_liberacao <= CURRENT_DATE", [req.estudio.id]);
+    // FOR UPDATE trava os lançamentos: dois saques ao mesmo tempo não
+    // gastam o mesmo saldo duas vezes.
+    const disponiveis = await client.query(
+      `SELECT id, valor_centavos FROM comissao
+       WHERE estudio_id = $1 AND status = 'disponivel' ORDER BY criado_em ASC FOR UPDATE`,
       [req.estudio.id]);
-    if (Number(saldo.rows[0].total) < valor) {
+    const totalDisponivel = disponiveis.rows.reduce((soma, linha) => soma + Number(linha.valor_centavos), 0);
+    if (totalDisponivel < valor) {
+      await client.query("ROLLBACK");
       return res.status(400).json({ erro: "Seu saldo disponível é menor que esse valor." });
     }
     // Trava o dinheiro: marca como "pago" só os lançamentos usados
     // para cobrir o valor do saque, do mais antigo para o mais novo.
     // O que sobrar continua "disponivel" para sacar depois.
-    await db.query("BEGIN");
-    const disponiveis = await db.query(
-      `SELECT id, valor_centavos FROM comissao
-       WHERE estudio_id = $1 AND status = 'disponivel' ORDER BY criado_em ASC`,
-      [req.estudio.id]);
     let soma = 0;
     const idsUsados = [];
     for (const linha of disponiveis.rows) {
@@ -886,18 +1218,18 @@ app.post("/api/estudios/eu/saques", exigirLogin, async (req, res) => {
       soma += Number(linha.valor_centavos);
     }
     if (idsUsados.length) {
-      await db.query("UPDATE comissao SET status = 'pago' WHERE id = ANY($1::int[])", [idsUsados]);
+      await client.query("UPDATE comissao SET status = 'pago' WHERE id = ANY($1::int[]) AND status = 'disponivel'", [idsUsados]);
     }
-    const saque = await db.query(
+    const saque = await client.query(
       `INSERT INTO saques (estudio_id, valor_centavos, chave_pix, tipo_chave_pix)
        VALUES ($1, $2, $3, $4) RETURNING id, valor_centavos, status, criado_em`,
       [req.estudio.id, valor, chavePix, ["cpf", "cnpj", "email", "telefone", "aleatoria", "outra"].includes(tipoChave) ? tipoChave : "outra"]);
-    await db.query("COMMIT");
-    res.status(201).json({ saque: saque.rows[0], aviso: "Pedido enviado. A dona revisa e paga pelo Pix. Não é automático." });
+    await client.query("COMMIT");
+    return res.status(201).json({ saque: saque.rows[0], aviso: "Pedido enviado. A dona revisa e paga pelo Pix. Não é automático." });
   } catch (erro) {
-    await db.query("ROLLBACK").catch(() => {});
-    res.status(500).json({ erro: "Não deu para pedir o saque." });
-  }
+    await client.query("ROLLBACK").catch(() => {});
+    return res.status(500).json({ erro: "Não deu para pedir o saque." });
+  } finally { client.release(); }
 });
 
 // ------------------------------------------------------------
@@ -957,6 +1289,16 @@ app.post("/api/jogos", exigirLogin, protegerUpload, uploadJogo, async (req, res)
     if (!tipo) return res.status(400).json({ erro: "O arquivo não corresponde à plataforma escolhida." });
     const limitePlataforma = plataforma === "navegador" ? LIMITES_ARQUIVO_PLATAFORMA.navegador : 500 * 1024 * 1024;
     if (tamanhoArquivoJogo > limitePlataforma) return res.status(413).json({ erro: "Este arquivo passa do limite de 500 MB para " + plataforma + "." });
+    if (arquivoJogo && tipo === "zip") {
+      // Não aceita zip sem index.html nem zip bomb: o jogo precisa abrir.
+      let htmlDoZip = null;
+      try { htmlDoZip = extrairIndexDoZip(arquivoJogo.buffer); }
+      catch (erro) {
+        if (erro.code === "ZIP_MUITO_GRANDE") return res.status(413).json({ erro: "O index.html dentro do .zip é grande demais (limite de 50 MB descompactado)." });
+        return res.status(400).json({ erro: "O arquivo .zip parece estar estragado." });
+      }
+      if (htmlDoZip === null) return res.status(400).json({ erro: "O .zip precisa ter um arquivo index.html dentro." });
+    }
     function dataUrlImagem(f) {
       if (!f) return null;
       if (f.size > MAX_IMAGEM_BYTES) return "grande";
@@ -981,54 +1323,128 @@ app.post("/api/jogos", exigirLogin, protegerUpload, uploadJogo, async (req, res)
         trailerUrl = "https://www.youtube-nocookie.com/embed/" + videoId;
       } catch (_) { return res.status(400).json({ erro: "Use um link válido de vídeo do YouTube para o trailer." }); }
     }
-    const jogoId = req.body.jogo_id ? Number(req.body.jogo_id) : null;
+    const jogoIdBruto = req.body.jogo_id ? String(req.body.jogo_id).trim() : "";
+    if (jogoIdBruto && !/^\d{1,10}$/.test(jogoIdBruto)) return res.status(400).json({ erro: "Identificador do jogo inválido." });
+    const jogoId = jogoIdBruto ? Number(jogoIdBruto) : null;
 
     await migracaoFormatos;
-    await db.query("BEGIN");
+    await migracaoVersoesPendentes;
+    // Transação de verdade: um client dedicado do começo ao fim.
+    // (BEGIN/COMMIT via pool.query cairia em conexões diferentes.)
+    const client = await db.connect();
     let id = jogoId;
-    if (id) {
-      const dono = await db.query("SELECT estudio_id FROM jogos WHERE id = $1", [id]);
-      if (!dono.rows[0]) { await db.query("ROLLBACK"); return res.status(404).json({ erro: "Jogo não encontrado." }); }
-      if (dono.rows[0].estudio_id !== req.estudio.id && req.estudio.email.toLowerCase() !== DONA_EMAIL) {
-        await db.query("ROLLBACK"); return res.status(403).json({ erro: "Esse jogo não é do seu estúdio." });
+    let numeroVersao = null;
+    let eraAprovado = false;
+    let dadosPendentes = null;
+    try {
+      await client.query("BEGIN");
+      await client.query("SET LOCAL statement_timeout = '180s'"); // upload grande não quebra no timeout geral
+      let atual = null;
+      if (id) {
+        const dono = await client.query(
+          `SELECT estudio_id, nome, descricao, categoria, como_jogar, idade_recomendada, controle, jogadores,
+                  tem_som, funciona_offline, versao_jogo, icone_url, banner_url, galeria_urls, trailer_url,
+                  status, revisao_status
+           FROM jogos WHERE id = $1 FOR UPDATE`, [id]);
+        if (!dono.rows[0]) { const e = new Error("Jogo não encontrado."); e.statusHttp = 404; throw e; }
+        if (dono.rows[0].estudio_id !== req.estudio.id && req.estudio.email.toLowerCase() !== DONA_EMAIL) {
+          const e = new Error("Esse jogo não é do seu estúdio."); e.statusHttp = 403; throw e;
+        }
+        atual = dono.rows[0];
+        eraAprovado = atual.revisao_status === "aprovado";
       }
-      await db.query("UPDATE jogos SET nome = $1, descricao = CASE WHEN $2 = '' THEN descricao ELSE $2 END, categoria = $3, como_jogar = CASE WHEN $4 = '' THEN como_jogar ELSE $4 END, idade_recomendada = $5, controle = $6, jogadores = $7, tem_som = $8, funciona_offline = $9, versao_jogo = $10, icone_url = CASE WHEN $11 = '' THEN icone_url ELSE $11 END, banner_url = CASE WHEN $12 = '' THEN banner_url ELSE $12 END, galeria_urls = CASE WHEN $13::text[] = '{}' THEN galeria_urls ELSE $13::text[] END, trailer_url = CASE WHEN $14 = '' THEN trailer_url ELSE $14 END, revisao_status = 'em_revisao', revisao_motivo = NULL, revisado_em = NULL, revisado_por = NULL, atualizado_em = now() WHERE id = $15",
-        [nome, descricao, categoria, comoJogar, idade, controle, jogadores, temSom, funcionaOffline, versaoJogo, iconeUrl || "", bannerUrl || "", galeriaUrls, trailerUrl, id]);
-    } else {
-      const novo = await db.query(
-        "INSERT INTO jogos (estudio_id, nome, descricao, categoria, como_jogar, idade_recomendada, controle, jogadores, tem_som, funciona_offline, versao_jogo, icone_url, banner_url, galeria_urls, trailer_url, revisao_status) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'em_revisao') RETURNING id",
-        [req.estudio.id, nome, descricao, categoria, comoJogar, idade, controle, jogadores, temSom, funcionaOffline, versaoJogo, iconeUrl, bannerUrl, galeriaUrls, trailerUrl]);
-      id = novo.rows[0].id;
-    }
-    const v = await db.query("SELECT GREATEST(COALESCE((SELECT MAX(numero) FROM versoes_jogo WHERE jogo_id = $1), 0), COALESCE((SELECT MAX(numero_versao) FROM arquivos_jogo WHERE jogo_id = $1), 0)) + 1 AS proximo", [id]);
-    const numeroVersao = Number(v.rows[0].proximo);
-    if (arquivoJogo || uploadId) {
-      await db.query(
-        `INSERT INTO versoes_jogo (jogo_id, numero, tipo_arquivo, nome_arquivo, tamanho_bytes, conteudo_html, arquivo_zip, arquivo_url)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)` ,
+      dadosPendentes = {
+        nome,
+        descricao: descricao || (atual ? atual.descricao : ""),
+        categoria,
+        como_jogar: comoJogar || (atual ? atual.como_jogar : ""),
+        idade_recomendada: idade,
+        controle,
+        jogadores,
+        tem_som: temSom,
+        funciona_offline: funcionaOffline,
+        versao_jogo: versaoJogo,
+        icone_url: iconeUrl || (atual ? atual.icone_url : null),
+        banner_url: bannerUrl || (atual ? atual.banner_url : null),
+        galeria_urls: galeriaUrls.length ? galeriaUrls : (atual ? atual.galeria_urls || [] : []),
+        trailer_url: trailerUrl || (atual ? atual.trailer_url : null),
+      };
+      if (id && eraAprovado) {
+        // Atualização de jogo aprovado: a versão publicada NÃO sai da
+        // vitrine. Metadados e arquivo novos ficam pendentes até a
+        // dona aprovar; se recusar, a publicada continua intacta.
+        await client.query(
+          "UPDATE jogos SET tem_pendente = TRUE, pendente_dados = $1::jsonb, pendente_motivo = NULL, atualizado_em = now() WHERE id = $2",
+          [JSON.stringify(dadosPendentes), id]);
+      } else if (id) {
+        await client.query(
+          `UPDATE jogos SET nome = $1, descricao = $2, categoria = $3, como_jogar = $4, idade_recomendada = $5,
+                  controle = $6, jogadores = $7, tem_som = $8, funciona_offline = $9, versao_jogo = $10,
+                  icone_url = $11, banner_url = $12, galeria_urls = $13::text[], trailer_url = $14,
+                  revisao_status = 'em_revisao', revisao_motivo = NULL, revisado_em = NULL, revisado_por = NULL,
+                  tem_pendente = TRUE, pendente_dados = $15::jsonb, pendente_motivo = NULL, atualizado_em = now()
+           WHERE id = $16`,
+          [dadosPendentes.nome, dadosPendentes.descricao, dadosPendentes.categoria, dadosPendentes.como_jogar,
+           dadosPendentes.idade_recomendada, dadosPendentes.controle, dadosPendentes.jogadores, dadosPendentes.tem_som,
+           dadosPendentes.funciona_offline, dadosPendentes.versao_jogo, dadosPendentes.icone_url, dadosPendentes.banner_url,
+           dadosPendentes.galeria_urls, dadosPendentes.trailer_url, JSON.stringify(dadosPendentes), id]);
+      } else {
+        const novo = await client.query(
+          `INSERT INTO jogos (estudio_id, nome, descricao, categoria, como_jogar, idade_recomendada, controle, jogadores,
+                  tem_som, funciona_offline, versao_jogo, icone_url, banner_url, galeria_urls, trailer_url,
+                  revisao_status, tem_pendente, pendente_dados)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'em_revisao', TRUE, $16::jsonb) RETURNING id`,
+          [req.estudio.id, dadosPendentes.nome, dadosPendentes.descricao, dadosPendentes.categoria, dadosPendentes.como_jogar,
+           dadosPendentes.idade_recomendada, dadosPendentes.controle, dadosPendentes.jogadores, dadosPendentes.tem_som,
+           dadosPendentes.funciona_offline, dadosPendentes.versao_jogo, dadosPendentes.icone_url, dadosPendentes.banner_url,
+           dadosPendentes.galeria_urls, dadosPendentes.trailer_url, JSON.stringify(dadosPendentes)]);
+        id = novo.rows[0].id;
+      }
+      // Uma pendência por vez: a anterior não decidida é descartada
+      // (fica guardada como 'recusada', não é apagada).
+      await client.query("UPDATE versoes_jogo SET status = 'recusada' WHERE jogo_id = $1 AND status = 'pendente'", [id]);
+      const v = await client.query("SELECT GREATEST(COALESCE((SELECT MAX(numero) FROM versoes_jogo WHERE jogo_id = $1), 0), COALESCE((SELECT MAX(numero_versao) FROM arquivos_jogo WHERE jogo_id = $1), 0)) + 1 AS proximo", [id]);
+      numeroVersao = Number(v.rows[0].proximo);
+      await client.query(
+        `INSERT INTO versoes_jogo (jogo_id, numero, tipo_arquivo, nome_arquivo, tamanho_bytes, conteudo_html, arquivo_zip, arquivo_url, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pendente')`,
         [id, numeroVersao, tipo, nomeArquivoJogo, tamanhoArquivoJogo,
          arquivoJogo && tipo === "html" ? arquivoJogo.buffer.toString("utf-8") : null,
          arquivoJogo && tipo !== "html" ? arquivoJogo.buffer : null, urlArquivoJogo]);
-      if (uploadId) await db.query("UPDATE uploads_jogos SET status=$1, consumido_em=now() WHERE upload_id=$2 AND estudio_id=$3", ["consumido", uploadId, req.estudio.id]);
-    }
-
-    await db.query("COMMIT");
-    cacheJogosHtml.delete(String(id));
-    cacheListasJogos.clear();
+      if (uploadId) {
+        const consumido = await client.query(
+          "UPDATE uploads_jogos SET status = 'consumido', consumido_em = now() WHERE upload_id = $1 AND estudio_id = $2 AND status = 'pronto' RETURNING upload_id",
+          [uploadId, req.estudio.id]);
+        if (!consumido.rows[0]) { const e = new Error("Esse envio já foi usado em outra publicação."); e.statusHttp = 409; throw e; }
+      }
+      await client.query("COMMIT");
+    } catch (erro) {
+      await client.query("ROLLBACK").catch(() => {});
+      if (erro.statusHttp) return res.status(erro.statusHttp).json({ erro: erro.message });
+      console.error("ERRO AO PUBLICAR JOGO:", erro.message);
+      return res.status(500).json({ erro: "Não deu para publicar o jogo." });
+    } finally { client.release(); }
+    invalidarCachesJogos(id, false);
     const nomePlataforma = {navegador:"Navegador",windows:"Windows",android:"Android",linux:"Linux"}[plataforma];
-    const cadastroJogo = await db.query("SELECT j.nome, e.nome AS estudio, e.email AS estudio_email FROM jogos j JOIN estudios e ON e.id=j.estudio_id WHERE j.id=$1", [id]);
+    const cadastroJogo = await db.query("SELECT e.nome AS estudio, e.email AS estudio_email FROM jogos j JOIN estudios e ON e.id=j.estudio_id WHERE j.id=$1", [id]);
     if (cadastroJogo.rows[0]) {
       const jogo = cadastroJogo.rows[0];
       void enviarEmail({
         para: ADMIN_EMAIL,
         assunto: jogoId ? "Atualização aguardando aprovação na WX Store" : "Novo jogo aguardando aprovação na WX Store",
-        texto: `${jogoId ? "Uma atualização" : "Um novo jogo"} foi enviado para revisão.\n\nJogo: ${jogo.nome}\nEstúdio: ${jogo.estudio}\nE-mail do estúdio: ${jogo.estudio_email}\nVersão enviada: ${numeroVersao}\nPlataforma: ${nomePlataforma}\n\nAcesse o painel da dona para revisar.`
+        texto: `${jogoId ? "Uma atualização" : "Um novo jogo"} foi enviado para revisão.${eraAprovado ? " A versão atual continua na vitrine até a aprovação." : ""}\n\nJogo: ${dadosPendentes.nome}\nEstúdio: ${jogo.estudio}\nE-mail do estúdio: ${jogo.estudio_email}\nVersão enviada: ${numeroVersao}\nPlataforma: ${nomePlataforma}\n\nAcesse o painel da dona para revisar.`
       });
     }
-    res.status(201).json({ ok: true, jogo_id: id, versao: numeroVersao, plataformas: [nomePlataforma], revisao_status: "em_revisao", aviso: "Seu jogo foi enviado para revisão. Ele aparece na loja depois que a dona aprovar." });
+    return res.status(201).json({
+      ok: true, jogo_id: id, versao: numeroVersao, plataformas: [nomePlataforma],
+      revisao_status: eraAprovado ? "aprovado" : "em_revisao", tem_pendente: true,
+      aviso: eraAprovado
+        ? "Atualização enviada para revisão. A versão atual continua na vitrine até a dona aprovar a nova."
+        : "Seu jogo foi enviado para revisão. Ele aparece na loja depois que a dona aprovar."
+    });
   } catch (erro) {
-    await db.query("ROLLBACK").catch(() => {});
-    res.status(500).json({ erro: "Não deu para publicar o jogo." });
+    console.error("ERRO AO PUBLICAR JOGO:", erro.message);
+    return res.status(500).json({ erro: "Não deu para publicar o jogo." });
   }
 });
 
@@ -1097,12 +1513,14 @@ app.get("/api/painel/saques", exigirLogin, exigirDona, async (req, res) => {
 });
 
 app.patch("/api/painel/saques/:id", exigirLogin, exigirDona, async (req, res) => {
+  const id = idDaRota(req, res); if (id === null) return;
   const db = bancoOuErro(res); if (!db) return;
   const status = String(req.body.status || "");
   if (!["aprovado", "pago", "recusado"].includes(status)) return res.status(400).json({ erro: "Status inválido." });
   try {
-    await db.query("UPDATE saques SET status = $1, motivo_recusa = $2, resolvido_em = now() WHERE id = $3",
-      [status, req.body.motivo_recusa || null, req.params.id]);
+    const r = await db.query("UPDATE saques SET status = $1, motivo_recusa = $2, resolvido_em = now() WHERE id = $3 RETURNING id",
+      [status, req.body.motivo_recusa || null, id]);
+    if (!r.rows[0]) return res.status(404).json({ erro: "Saque não encontrado." });
     res.json({ ok: true });
   } catch (erro) { res.status(500).json({ erro: "Não deu para atualizar o saque." }); }
 });
@@ -1110,76 +1528,170 @@ app.patch("/api/painel/saques/:id", exigirLogin, exigirDona, async (req, res) =>
 app.get("/api/painel/revisao", exigirLogin, exigirDona, async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   try {
+    await migracaoVersoesPendentes;
     const r = await db.query(
       `SELECT j.id, j.nome, j.descricao, j.categoria, j.como_jogar, j.idade_recomendada, j.controle,
-              j.status, j.revisao_status, j.revisao_motivo, j.revisado_em, j.criado_em,
-              e.nome AS estudio, e.email AS estudio_email,
-              (SELECT numero FROM versoes_jogo v WHERE v.jogo_id = j.id ORDER BY numero DESC LIMIT 1) AS versao_atual
+              j.status, j.revisao_status, j.revisao_motivo, j.revisado_em, j.tem_pendente, j.pendente_motivo,
+              (j.pendente_dados - 'icone_url' - 'banner_url' - 'galeria_urls') AS pendente_dados,
+              j.criado_em, e.nome AS estudio, e.email AS estudio_email,
+              (SELECT numero FROM versoes_jogo v WHERE v.jogo_id = j.id AND v.status = 'publicada' ORDER BY numero DESC LIMIT 1) AS versao_publicada,
+              (SELECT numero FROM versoes_jogo v WHERE v.jogo_id = j.id AND v.status = 'pendente' ORDER BY numero DESC LIMIT 1) AS versao_pendente,
+              COALESCE(
+                (SELECT numero FROM versoes_jogo v WHERE v.jogo_id = j.id AND v.status = 'pendente' ORDER BY numero DESC LIMIT 1),
+                (SELECT numero FROM versoes_jogo v WHERE v.jogo_id = j.id AND v.status = 'publicada' ORDER BY numero DESC LIMIT 1)
+              ) AS versao_atual
        FROM jogos j JOIN estudios e ON e.id = j.estudio_id
-       ORDER BY CASE j.revisao_status WHEN 'em_revisao' THEN 0 WHEN 'recusado' THEN 1 ELSE 2 END,
+       ORDER BY CASE WHEN j.tem_pendente OR j.revisao_status = 'em_revisao' THEN 0 WHEN j.revisao_status = 'recusado' THEN 1 ELSE 2 END,
                 j.criado_em DESC`);
     res.json({ jogos: r.rows });
   } catch (erro) { res.status(500).json({ erro: "Não deu para listar os jogos em revisão." }); }
 });
 
 app.patch("/api/painel/jogos/:id/revisao", exigirLogin, exigirDona, async (req, res) => {
+  const id = idDaRota(req, res); if (id === null) return;
   const db = bancoOuErro(res); if (!db) return;
-  const decisao = String(req.body.decisao || "");
+  const decisao = String((req.body && req.body.decisao) || "");
   if (!["aprovado", "recusado"].includes(decisao)) return res.status(400).json({ erro: "Decisão inválida: escolha aprovar ou recusar." });
-  const motivo = String(req.body.motivo || "").trim().slice(0, 500) || null;
+  const motivo = String((req.body && req.body.motivo) || "").trim().slice(0, 500) || null;
   if (decisao === "recusado" && !motivo) {
     return res.status(400).json({ erro: "Para recusar, escreva o motivo. O estúdio vai ver o motivo." });
   }
+  await migracaoVersoesPendentes;
+  const client = await db.connect();
   try {
+    await client.query("BEGIN");
     const aplicarDuplicados = req.body.aplicar_duplicados === true;
-    const r = await db.query(
-      `UPDATE jogos alvo
-       SET revisao_status = $1, revisao_motivo = $2, revisado_em = now(), revisado_por = $3,
-           status = CASE WHEN $1 = 'aprovado' THEN 'no_ar' WHEN $1 = 'recusado' THEN 'oculto' ELSE alvo.status END,
-           atualizado_em = now()
-       WHERE alvo.id = $4
-          OR ($5::boolean
-              AND alvo.estudio_id = (SELECT base.estudio_id FROM jogos base WHERE base.id = $4)
-              AND lower(regexp_replace(btrim(alvo.nome), '\\s+', ' ', 'g')) =
-                  (SELECT lower(regexp_replace(btrim(base.nome), '\\s+', ' ', 'g')) FROM jogos base WHERE base.id = $4))
-       RETURNING alvo.id, alvo.nome, alvo.revisao_status`,
-      [decisao, motivo, req.estudio.email, req.params.id, aplicarDuplicados]);
-    if (!r.rows.length) return res.status(404).json({ erro: "Jogo não encontrado." });
+    const alvos = await client.query(
+      `SELECT j.id, j.estudio_id, j.nome, j.descricao, j.categoria, j.como_jogar, j.idade_recomendada, j.controle,
+              j.jogadores, j.tem_som, j.funciona_offline, j.versao_jogo, j.icone_url, j.banner_url, j.galeria_urls,
+              j.trailer_url, j.status, j.revisao_status, j.tem_pendente, j.pendente_dados
+       FROM jogos j
+       WHERE j.id = $1
+          OR ($2::boolean
+              AND j.estudio_id = (SELECT base.estudio_id FROM jogos base WHERE base.id = $1)
+              AND lower(regexp_replace(btrim(j.nome), '\s+', ' ', 'g')) =
+                  (SELECT lower(regexp_replace(btrim(base.nome), '\s+', ' ', 'g')) FROM jogos base WHERE base.id = $1))
+       ORDER BY j.id
+       FOR UPDATE OF j`,
+      [id, aplicarDuplicados]);
+    if (!alvos.rows.length) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ erro: "Jogo não encontrado." });
+    }
+    const resultados = [];
+    for (const jogo of alvos.rows) {
+      // Duplicado já publicado e sem pendência não é mexido: a decisão
+      // é sobre a pendência do jogo escolhido (e duplicados em revisão).
+      if (jogo.id !== id && jogo.revisao_status === "aprovado" && !jogo.tem_pendente) continue;
+      if (decisao === "aprovado") {
+        const d = jogo.tem_pendente ? jogo.pendente_dados : null;
+        if (d) {
+          // Publica a pendente: aplica os metadados guardados.
+          await client.query(
+            `UPDATE jogos SET nome = $1, descricao = $2, categoria = $3, como_jogar = $4, idade_recomendada = $5,
+                    controle = $6, jogadores = $7, tem_som = $8, funciona_offline = $9, versao_jogo = $10,
+                    icone_url = $11, banner_url = $12, galeria_urls = $13::text[], trailer_url = $14,
+                    revisao_status = 'aprovado', status = 'no_ar', revisao_motivo = NULL, revisado_em = now(),
+                    revisado_por = $15, tem_pendente = FALSE, pendente_dados = NULL, pendente_motivo = NULL,
+                    atualizado_em = now()
+             WHERE id = $16`,
+            [d.nome || jogo.nome,
+             d.descricao !== undefined && d.descricao !== null ? d.descricao : jogo.descricao,
+             d.categoria || jogo.categoria,
+             d.como_jogar !== undefined && d.como_jogar !== null ? d.como_jogar : jogo.como_jogar,
+             d.idade_recomendada || jogo.idade_recomendada, d.controle || jogo.controle,
+             d.jogadores || jogo.jogadores, d.tem_som || jogo.tem_som,
+             d.funciona_offline || jogo.funciona_offline, d.versao_jogo || jogo.versao_jogo,
+             d.icone_url !== undefined ? d.icone_url : jogo.icone_url,
+             d.banner_url !== undefined ? d.banner_url : jogo.banner_url,
+             Array.isArray(d.galeria_urls) ? d.galeria_urls : jogo.galeria_urls || [],
+             d.trailer_url !== undefined ? d.trailer_url : jogo.trailer_url,
+             req.estudio.email, jogo.id]);
+        } else {
+          await client.query(
+            `UPDATE jogos SET revisao_status = 'aprovado', status = 'no_ar', revisao_motivo = NULL,
+                    revisado_em = now(), revisado_por = $1, tem_pendente = FALSE, pendente_dados = NULL,
+                    pendente_motivo = NULL, atualizado_em = now()
+             WHERE id = $2`,
+            [req.estudio.email, jogo.id]);
+        }
+        await client.query("UPDATE versoes_jogo SET status = 'publicada' WHERE jogo_id = $1 AND status = 'pendente'", [jogo.id]);
+        resultados.push({ id: jogo.id, nome: (d && d.nome) || jogo.nome, revisao_status: "aprovado", tem_pendente: false });
+      } else {
+        // Recusa descarta só a pendente.
+        await client.query("UPDATE versoes_jogo SET status = 'recusada' WHERE jogo_id = $1 AND status = 'pendente'", [jogo.id]);
+        if (jogo.revisao_status === "aprovado") {
+          // Era atualização: a versão publicada continua na vitrine.
+          await client.query(
+            `UPDATE jogos SET tem_pendente = FALSE, pendente_dados = NULL, pendente_motivo = $1,
+                    revisado_em = now(), revisado_por = $2, atualizado_em = now()
+             WHERE id = $3`,
+            [motivo, req.estudio.email, jogo.id]);
+          resultados.push({ id: jogo.id, nome: jogo.nome, revisao_status: "aprovado", tem_pendente: false, atualizacao_recusada: true });
+        } else {
+          await client.query(
+            `UPDATE jogos SET revisao_status = 'recusado', status = 'oculto', revisao_motivo = $1,
+                    revisado_em = now(), revisado_por = $2, tem_pendente = FALSE, pendente_dados = NULL,
+                    pendente_motivo = $1, atualizado_em = now()
+             WHERE id = $3`,
+            [motivo, req.estudio.email, jogo.id]);
+          resultados.push({ id: jogo.id, nome: jogo.nome, revisao_status: "recusado", tem_pendente: false });
+        }
+      }
+    }
+    await client.query("COMMIT");
+    // Cache: aprovação/rejeição sempre invalida. Na recusa, apaga
+    // também a reserva stale para não ressuscitar jogo recusado.
+    invalidarCachesJogos(null, decisao === "recusado");
+    for (const resultado of resultados) {
+      espelharEventoWxDatabase(decisao === "aprovado" ? "game.approved" : "game.rejected", { jogo_id: resultado.id });
+    }
     const destinatarios = await db.query(
-      "SELECT DISTINCT e.email, e.nome AS estudio, j.nome AS jogo FROM jogos j JOIN estudios e ON e.id=j.estudio_id WHERE j.id = ANY($1::int[])",
-      [r.rows.map(j => j.id)]
+      "SELECT DISTINCT e.email, e.nome AS estudio, j.id AS jogo_id, j.nome AS jogo FROM jogos j JOIN estudios e ON e.id=j.estudio_id WHERE j.id = ANY($1::int[])",
+      [resultados.map(j => j.id)]
     );
+    const resultadoPorId = new Map(resultados.map(j => [j.id, j]));
     for (const destino of destinatarios.rows) {
+      const resultado = resultadoPorId.get(destino.jogo_id);
+      const atualizacaoRecusada = Boolean(resultado && resultado.atualizacao_recusada);
       void enviarEmail({
         para: destino.email,
         assunto: decisao === "aprovado" ? `Seu jogo foi aprovado: ${destino.jogo}` : `Atualização sobre seu jogo: ${destino.jogo}`,
         texto: decisao === "aprovado"
           ? `Olá, ${destino.estudio}!\n\nSeu jogo "${destino.jogo}" foi aprovado e já pode aparecer na vitrine da WX Store.\n\nObrigado por publicar na WX Store!`
-          : `Olá, ${destino.estudio}.\n\nO jogo "${destino.jogo}" foi recusado na revisão da WX Store.\n\nMotivo informado pela equipe: ${motivo}\n\nVocê pode corrigir o jogo e enviar uma nova versão para revisão.`
+          : atualizacaoRecusada
+            ? `Olá, ${destino.estudio}.\n\nA atualização do jogo "${destino.jogo}" foi recusada na revisão da WX Store. A versão que já estava na vitrine continua no ar, sem mudança.\n\nMotivo informado pela equipe: ${motivo}\n\nVocê pode corrigir e enviar uma nova atualização para revisão.`
+            : `Olá, ${destino.estudio}.\n\nO jogo "${destino.jogo}" foi recusado na revisão da WX Store.\n\nMotivo informado pela equipe: ${motivo}\n\nVocê pode corrigir o jogo e enviar uma nova versão para revisão.`
       });
     }
-    res.json({ ok: true, jogos: r.rows, quantidade: r.rows.length });
-  } catch (erro) { res.status(500).json({ erro: "Não deu para decidir a revisão." }); }
+    return res.json({ ok: true, jogos: resultados, quantidade: resultados.length });
+  } catch (erro) {
+    await client.query("ROLLBACK").catch(() => {});
+    console.error("ERRO NA REVISÃO:", erro.message);
+    return res.status(500).json({ erro: "Não deu para decidir a revisão." });
+  } finally { client.release(); }
 });
 
 app.patch("/api/painel/jogos/:id", exigirLogin, exigirDona, async (req, res) => {
+  const id = idDaRota(req, res); if (id === null) return;
   const db = bancoOuErro(res); if (!db) return;
-  const status = String(req.body.status || "");
+  const status = String((req.body && req.body.status) || "");
   if (!["no_ar", "fora_do_ar", "oculto"].includes(status)) return res.status(400).json({ erro: "Status inválido." });
   try {
-    await db.query("UPDATE jogos SET status = $1, atualizado_em = now() WHERE id = $2", [status, req.params.id]);
-    cacheListasJogos.clear();
-    cacheJogosHtml.delete(String(req.params.id));
+    const r = await db.query("UPDATE jogos SET status = $1, atualizado_em = now() WHERE id = $2 RETURNING id", [status, id]);
+    if (!r.rows[0]) return res.status(404).json({ erro: "Jogo não encontrado." });
+    invalidarCachesJogos(id, status !== "no_ar");
     res.json({ ok: true });
   } catch (erro) { res.status(500).json({ erro: "Não deu para mudar o jogo." }); }
 });
 
 app.delete("/api/painel/jogos/:id", exigirLogin, exigirDona, async (req, res) => {
+  const id = idDaRota(req, res); if (id === null) return;
   const db = bancoOuErro(res); if (!db) return;
   try {
-    await db.query("DELETE FROM jogos WHERE id = $1", [req.params.id]);
-    cacheListasJogos.clear();
-    cacheJogosHtml.delete(String(req.params.id));
+    const r = await db.query("DELETE FROM jogos WHERE id = $1 RETURNING id", [id]);
+    if (!r.rows[0]) return res.status(404).json({ erro: "Jogo não encontrado." });
+    invalidarCachesJogos(id, true);
     res.json({ ok: true });
   } catch (erro) { res.status(500).json({ erro: "Não deu para apagar o jogo." }); }
 });
@@ -1201,6 +1713,13 @@ app.get("/saude/banco", async (req, res) => {
       mensagem: "Banco indisponível. Confira a conexão e os limites do provedor."
     });
   }
+});
+
+app.use("/api", (req, res) => res.status(404).json({ erro: "Rota não encontrada." }));
+app.use((erro, req, res, next) => {
+  console.error("Erro não tratado:", erro && erro.message);
+  if (res.headersSent) return next(erro);
+  return res.status(500).json({ erro: "Erro interno. Tente de novo em instantes." });
 });
 
 // ------------------------------------------------------------
