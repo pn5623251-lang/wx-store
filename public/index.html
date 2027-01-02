@@ -1322,6 +1322,36 @@ function mostrarPublicarJogo(editar,tipo){
    de antes (POST /api/estudios e POST /api/jogos).
    passo -1 = tela de introdução (não conta na barra de progresso);
    passo total = resumo final, com o botão de enviar. */
+async function enviarArquivoGrandeWX(arquivo, plataforma){
+  const modulo = await import("https://esm.sh/@upstash/blob@0.0.16/browser");
+  const tarefa = modulo.upload(arquivo, { route: "/api/upload?route=" + encodeURIComponent(plataforma) });
+  let painel = document.getElementById("wx-upload-progresso");
+  if(!painel){
+    painel = document.createElement("div");
+    painel.id = "wx-upload-progresso";
+    painel.style.cssText = "position:fixed;z-index:99999;left:16px;right:16px;bottom:18px;padding:14px 16px;border-radius:12px;background:#20242b;color:#fff;font:600 14px system-ui;box-shadow:0 8px 28px #0008";
+    document.body.appendChild(painel);
+  }
+  painel.textContent = "Enviando arquivo… 0%";
+  const parar = tarefa.subscribe(()=>{
+    const estado = tarefa.snapshot();
+    painel.textContent = "Enviando arquivo… " + Math.round(Number(estado.percent)||0) + "%";
+  });
+  try{
+    const concluido = await tarefa.done;
+    parar();
+    painel.textContent = "Arquivo enviado. Registrando na WX Store…";
+    const id = concluido && concluido.data && concluido.data.uploadId;
+    if(!id) throw new Error("O armazenamento não confirmou o envio. Tente novamente.");
+    return id;
+  }catch(erro){
+    parar();
+    painel.textContent = "Falha no envio: " + ((erro&&erro.message)||"tente novamente");
+    throw erro;
+  }finally{
+    setTimeout(()=>{const el=document.getElementById("wx-upload-progresso");if(el)el.remove();},5000);
+  }
+}
 const _wizards={};
 const TERMOS_HTML='Li e aceito os <a href="#" onclick="mostrarTermos();return false;">Termos de Uso</a> e a <a href="#" onclick="mostrarPrivacidade();return false;">Política de Privacidade</a>.';
 function wzCriar(id,cfg){
@@ -1637,8 +1667,15 @@ const WZ_JOGO={
     fd.append("funciona_offline",v.funciona_offline||"Não sei");
     fd.append("versao_jogo",(v.versao_jogo||"").trim()||"1.0");
     fd.append("plataforma",WZ_PLATAFORMA);
-    if(w.arquivos.arquivo)fd.append("arquivo",w.arquivos.arquivo);
-    if(w.arquivos.arquivo_gerenciador)fd.append("arquivo_gerenciador",w.arquivos.arquivo_gerenciador);
+    const arquivoSelecionado=w.arquivos.arquivo||w.arquivos.arquivo_gerenciador||null;
+    if(WZ_PLATAFORMA!=="navegador"){
+      if(!arquivoSelecionado)throw new Error("Escolha o arquivo do jogo.");
+      const uploadId=await enviarArquivoGrandeWX(arquivoSelecionado,WZ_PLATAFORMA);
+      fd.append("upload_id",uploadId);
+    }else{
+      if(w.arquivos.arquivo)fd.append("arquivo",w.arquivos.arquivo);
+      if(w.arquivos.arquivo_gerenciador)fd.append("arquivo_gerenciador",w.arquivos.arquivo_gerenciador);
+    }
     if(w.arquivos.icone)fd.append("icone",w.arquivos.icone);
     if(w.arquivos.banner)fd.append("banner",w.arquivos.banner);
     (w.arquivos.galeria||[]).forEach(f=>fd.append("galeria",f));
@@ -1657,9 +1694,9 @@ function iniciarWizardJogo(tipo){
   WZ_PLATAFORMA=tipo||"navegador";
   const config={
     navegador:{accept:".html,.zip",ajuda:"HTML ou ZIP de até 45 MB.",maxBytes:45*1024*1024,maxMb:45,validos:[".html",".zip"]},
-    windows:{accept:".exe",ajuda:"Executável Windows .exe de até 70 MB.",maxBytes:70*1024*1024,maxMb:70,validos:[".exe"]},
-    android:{accept:".apk",ajuda:"Pacote Android .apk de até 65 MB.",maxBytes:65*1024*1024,maxMb:65,validos:[".apk"]},
-    linux:{accept:".AppImage,.deb,.rpm,.tar.gz,.zip",ajuda:"Pacote Linux de até 75 MB (.AppImage, .deb, .rpm, .tar.gz ou ZIP).",maxBytes:75*1024*1024,maxMb:75,validos:[".appimage",".deb",".rpm",".tar.gz",".zip"]}
+    windows:{accept:".exe",ajuda:"Executável Windows .exe de até 500 MB. O envio é feito em partes.",maxBytes:500*1024*1024,maxMb:500,validos:[".exe"]},
+    android:{accept:".apk",ajuda:"Pacote Android .apk de até 500 MB. O envio é feito em partes.",maxBytes:500*1024*1024,maxMb:500,validos:[".apk"]},
+    linux:{accept:".AppImage,.deb,.rpm,.tar.gz,.zip",ajuda:"Pacote Linux de até 500 MB (.AppImage, .deb, .rpm, .tar.gz ou ZIP). O envio é feito em partes.",maxBytes:500*1024*1024,maxMb:500,validos:[".appimage",".deb",".rpm",".tar.gz",".zip"]}
   }[WZ_PLATAFORMA];
   const campo=WZ_JOGO.passos.find(p=>p.id==="arquivo");
   campo.accept=config.accept;campo.ajuda=config.ajuda;
