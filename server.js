@@ -481,8 +481,17 @@ app.get("/ads.txt", (req, res) => res.sendFile(path.join(__dirname, "public", "a
 // Listar jogos no ar. ?categoria= filtra. ?busca= procura no nome.
 // REVISÃO: só aparece aqui jogo aprovado pela dona. Jogo em revisão
 // ou recusado não aparece na vitrine para ninguém.
+const cacheListasJogos = new Map();
+const cacheJogosHtml = new Map();
+
 app.get("/api/jogos", async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
+  const chaveCache = JSON.stringify({ categoria: req.query.categoria || "", busca: req.query.busca || "" });
+  const cache = cacheListasJogos.get(chaveCache);
+  if (cache && cache.expira > Date.now()) {
+    res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=120");
+    return res.json(cache.dados);
+  }
   try {
     const { categoria, busca } = req.query;
     const condicoes = ["j.status = 'no_ar'", "j.revisao_status = 'aprovado'"];
@@ -509,7 +518,11 @@ app.get("/api/jogos", async (req, res) => {
     // plays e as curtidas somados. O banner e o ranking da loja são
     // calculados no navegador a partir desta lista, então já ficam
     // certos também, sem mexer no front.
-    res.json({ jogos: agruparJogosDuplicados(r.rows, "vitrine") });
+    const dadosResposta = { jogos: agruparJogosDuplicados(r.rows, "vitrine") };
+    cacheListasJogos.set(chaveCache, { dados: dadosResposta, expira: Date.now() + 60 * 1000 });
+    if (cacheListasJogos.size > 50) cacheListasJogos.delete(cacheListasJogos.keys().next().value);
+    res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=120");
+    res.json(dadosResposta);
   } catch (erro) {
     console.error("ERRO AO LISTAR JOGOS:", erro);
     res.status(500).json({ erro: "Não deu para listar os jogos." });
@@ -565,6 +578,13 @@ app.get("/api/jogos/:id/jogar", async (req, res) => {
       const podeTestar = estudio && (estudio.id === j.estudio_id || estudio.email.toLowerCase() === DONA_EMAIL);
       if (!podeTestar) return res.status(404).send("Jogo não encontrado ou fora do ar.");
     }
+    const chaveHtml = String(req.params.id);
+    const htmlEmCache = liberado ? cacheJogosHtml.get(chaveHtml) : null;
+    if (htmlEmCache && htmlEmCache.expira > Date.now()) {
+      res.setHeader("Cache-Control", "public, max-age=300");
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      return res.send(htmlEmCache.html);
+    }
     const r = await db.query(
       `SELECT v.tipo_arquivo, v.nome_arquivo, v.conteudo_html, v.arquivo_zip
        FROM versoes_jogo v WHERE v.jogo_id = $1 ORDER BY v.numero DESC LIMIT 1`,
@@ -573,8 +593,14 @@ app.get("/api/jogos/:id/jogar", async (req, res) => {
     const v = r.rows[0];
     if (["windows","android","linux"].includes(v.tipo_arquivo)) return res.redirect(302, "/api/jogos/" + req.params.id + "/baixar");
     if (v.tipo_arquivo === "html") {
+      const html = v.conteudo_html || "";
+      if (liberado && Buffer.byteLength(html, "utf8") <= 3 * 1024 * 1024) {
+        cacheJogosHtml.set(chaveHtml, { html, expira: Date.now() + 10 * 60 * 1000 });
+        if (cacheJogosHtml.size > 10) cacheJogosHtml.delete(cacheJogosHtml.keys().next().value);
+      }
+      res.setHeader("Cache-Control", "public, max-age=300");
       res.setHeader("Content-Type", "text/html; charset=utf-8");
-      return res.send(v.conteudo_html || "");
+      return res.send(html);
     }
     // .zip: extrai o index.html de dentro e serve ele direto, igual
     // ao .html. O arquivo_zip vem do Postgres como Buffer (bytea).
@@ -587,6 +613,11 @@ app.get("/api/jogos/:id/jogar", async (req, res) => {
     if (htmlDoZip === null) {
       return res.status(404).send("Esse jogo não tem um arquivo index.html dentro do .zip.");
     }
+    if (liberado && Buffer.byteLength(htmlDoZip, "utf8") <= 3 * 1024 * 1024) {
+      cacheJogosHtml.set(chaveHtml, { html: htmlDoZip, expira: Date.now() + 10 * 60 * 1000 });
+      if (cacheJogosHtml.size > 10) cacheJogosHtml.delete(cacheJogosHtml.keys().next().value);
+    }
+    res.setHeader("Cache-Control", "public, max-age=300");
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     return res.send(htmlDoZip);
   } catch (erro) { res.status(500).send("Não deu para abrir o jogo."); }
