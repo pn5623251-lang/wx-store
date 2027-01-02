@@ -994,13 +994,21 @@ app.patch("/api/painel/jogos/:id/revisao", exigirLogin, exigirDona, async (req, 
     return res.status(400).json({ erro: "Para recusar, escreva o motivo. O estúdio vai ver o motivo." });
   }
   try {
+    const aplicarDuplicados = req.body.aplicar_duplicados === true;
     const r = await db.query(
-      `UPDATE jogos SET revisao_status = $1, revisao_motivo = $2, revisado_em = now(), revisado_por = $3,
-              status = CASE WHEN $1 = 'aprovado' THEN 'no_ar' WHEN $1 = 'recusado' THEN 'oculto' ELSE status END,
-              atualizado_em = now() WHERE id = $4 RETURNING id, nome, revisao_status`,
-      [decisao, motivo, req.estudio.email, req.params.id]);
-    if (!r.rows[0]) return res.status(404).json({ erro: "Jogo não encontrado." });
-    res.json({ ok: true, jogo: r.rows[0] });
+      `UPDATE jogos alvo
+       SET revisao_status = $1, revisao_motivo = $2, revisado_em = now(), revisado_por = $3,
+           status = CASE WHEN $1 = 'aprovado' THEN 'no_ar' WHEN $1 = 'recusado' THEN 'oculto' ELSE alvo.status END,
+           atualizado_em = now()
+       WHERE alvo.id = $4
+          OR ($5::boolean
+              AND alvo.estudio_id = (SELECT base.estudio_id FROM jogos base WHERE base.id = $4)
+              AND lower(regexp_replace(btrim(alvo.nome), '\\s+', ' ', 'g')) =
+                  (SELECT lower(regexp_replace(btrim(base.nome), '\\s+', ' ', 'g')) FROM jogos base WHERE base.id = $4))
+       RETURNING alvo.id, alvo.nome, alvo.revisao_status`,
+      [decisao, motivo, req.estudio.email, req.params.id, aplicarDuplicados]);
+    if (!r.rows.length) return res.status(404).json({ erro: "Jogo não encontrado." });
+    res.json({ ok: true, jogos: r.rows, quantidade: r.rows.length });
   } catch (erro) { res.status(500).json({ erro: "Não deu para decidir a revisão." }); }
 });
 
