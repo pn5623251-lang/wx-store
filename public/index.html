@@ -2169,6 +2169,15 @@ function agruparRevisaoDona(lista){
     return {...grupo[0],duplicados:grupo.length};
   });
 }
+async function carregarHistoricoEmails(){
+  const area=document.getElementById("email-historico");if(!area)return;
+  try{
+    const r=await api("/api/painel/emails");
+    area.innerHTML=(r.emails||[]).length
+      ?'<div class="comissao-tabela">'+r.emails.map(e=>'<p><span><b>'+esc(e.assunto)+'</b><br><small>'+esc(e.destinatario)+' · '+esc(e.tipo)+' · '+new Date(e.criado_em).toLocaleString("pt-BR")+'</small>'+(e.erro?'<br><small>'+esc(e.erro)+'</small>':'')+'</span><b style="color:'+(e.status==="enviado"?'#4ade80':'#f87171')+'">'+(e.status==="enviado"?'Enviado':'Falhou')+'</b></p>').join("")+'</div>'
+      :'<p>Nenhum e-mail registrado ainda.</p>';
+  }catch(e){area.textContent=e.message||"Não foi possível carregar o histórico.";}
+}
 async function carregarDona(){
   const area=document.getElementById("dona-area");
   if(!area) return;
@@ -2188,6 +2197,21 @@ async function carregarDona(){
     +'<h3>Estúdios ('+es.estudios.length+')</h3>'+es.estudios.map(e=>'<p>'+esc(e.nome)+' · '+esc(e.email)+' · '+(e.jogos||0)+' jogo(s) · desde '+new Date(e.criado_em).toLocaleDateString("pt-BR")+'</p>').join("")
     +'<h3>Saques</h3>'+((sq.saques||[]).length?sq.saques.map(s=>'<p>R$ '+(s.valor_centavos/100).toFixed(2).replace(".",",")+' · '+esc(s.estudio)+' · '+esc(s.status)+' · Pix '+esc(s.chave_pix)+'<br><button class="btn escuro" onclick="resolverSaque('+s.id+',\'aprovado\')">Aprovar</button> <button class="btn escuro" onclick="resolverSaque('+s.id+',\'pago\')">Marcar pago</button> <button class="btn escuro" onclick="resolverSaque('+s.id+',\'recusado\')">Recusar</button></p>').join(""):"<p>Nenhum saque pedido.</p>")
     +'<h3>Todos os jogos</h3><p><small>Na vitrine, toca num jogo: no menu de três pontinhos a dona pode ocultar ou remover qualquer jogo.</small></p>';
+    const formEmail=document.getElementById("form-email-manual");
+    if(formEmail) formEmail.addEventListener("submit",async(ev)=>{
+      ev.preventDefault();
+      const btn=formEmail.querySelector('button[type="submit"]');
+      const estado=document.getElementById("email-manual-estado");
+      const dados=new FormData(formEmail);
+      btn.disabled=true;btn.textContent="Enviando...";
+      try{
+        const r=await api("/api/painel/emails",{method:"POST",body:JSON.stringify({estudio_id:dados.get("estudio_id"),assunto:dados.get("assunto"),mensagem:dados.get("mensagem")})});
+        estado.textContent="E-mail enviado para "+r.destinatario+".";
+        formEmail.reset();await carregarHistoricoEmails();
+      }catch(err){estado.textContent=err.message||"Não foi possível enviar.";}
+      finally{btn.disabled=false;btn.textContent="Enviar e-mail";}
+    });
+    await carregarHistoricoEmails();
   }catch(e){area.innerHTML='<div class="carrega-erro"><p>'+esc(e.message||"Não deu para carregar o painel da dona.")+'</p><button class="btn verde grande" onclick="carregarDona()">Tentar de novo</button></div>';}
 }
 async function aprovarJogo(id,aplicarDuplicados=false){
