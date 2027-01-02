@@ -315,7 +315,7 @@ const uploadsBlobReady = process.env.UPSTASH_BLOB_TOKEN ? import("@upstash/blob"
   for (const plataforma of Object.keys(extensoes)) {
     rotas[plataforma] = {
       onBeforeUpload: ({ ctx, file }) => {
-        const nome = String(file.name || "").replace(/[\\\\/\\r\\n]/g, "_").slice(0, 180);
+        const nome = String(file.name || "").replace(/[\/\\\r\n]/g, "_").slice(0, 180);
         if (!extensoes[plataforma].some(ext => nome.toLowerCase().endsWith(ext))) throw new BlobError("invalid_input", { message: "Formato inválido para a plataforma." });
         if (!Number.isFinite(Number(file.size)) || Number(file.size) <= 0 || Number(file.size) > 500 * 1024 * 1024) throw new BlobError("too_large", { message: "O arquivo deve ter até 500 MB." });
         return { path: "jogos/" + ctx.id + "/" + crypto.randomUUID() + "-" + nome, metadata: { plataforma, nome_arquivo: nome } };
