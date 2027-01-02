@@ -1543,7 +1543,7 @@ const WZ_JOGO={
     {id:"tem_som",rotulo:"Som",pergunta:"O jogo tem som?",tipo:"select",padrao:"Sim",opcoes:["Sim","Não"]},
     {id:"funciona_offline",rotulo:"Funciona sem internet",pergunta:"O jogo funciona sem internet?",tipo:"select",padrao:"Não sei",opcoes:["Sim","Não","Não sei"]},
     {id:"versao_jogo",rotulo:"Versão do jogo",pergunta:"Qual é a versão do jogo?",tipo:"texto",placeholder:"Ex.: 1.0",padrao:"1.0"},
-    {id:"arquivo",rotulo:"Arquivo do jogo",pergunta:"Qual é o arquivo do jogo?",tipo:"arquivos",obrigatorio:true,ajuda:"Envie o arquivo HTML do jogo ou um ZIP com os arquivos do jogo, até 45 MB.",validar:(w)=>{const a=w.arquivos.arquivo,b=w.arquivos.arquivo_gerenciador;if(!a&&!b)return "Escolha o arquivo do jogo (.html ou .zip), na primeira opção ou no gerenciador de arquivos.";for(const f of [a,b]){if(f){const nm=(f.name||"").toLowerCase();if(!nm.endsWith(".html")&&!nm.endsWith(".zip"))return "Só vale arquivo .html ou .zip.";}}return "";}},
+    {id:"arquivo",rotulo:"Arquivo do jogo",pergunta:"Qual é o arquivo do jogo?",tipo:"arquivos",obrigatorio:true,ajuda:"Escolha a plataforma para ver o limite de tamanho.",validar:(w)=>{const a=w.arquivos.arquivo,b=w.arquivos.arquivo_gerenciador;if(!a&&!b)return "Escolha o arquivo do jogo.";for(const f of [a,b]){if(f){const nm=(f.name||"").toLowerCase();if(!nm.endsWith(".html")&&!nm.endsWith(".zip"))return "Formato de arquivo inválido.";}}return ""; }},
     {id:"icone",rotulo:"Ícone do jogo",pergunta:"Escolha o ícone do jogo.",tipo:"file",ajuda:"Aparece na vitrine e no detalhe do jogo. Até 2 MB.",validar:(w)=>{const f=w.arquivos.icone;return (f&&f.size>2*1024*1024)?"O ícone passa de 2 MB. Escolha uma imagem menor.":"";}},
     {id:"banner",rotulo:"Imagens e trailer",pergunta:"Adicione materiais para apresentar seu jogo.",tipo:"midia",ajuda:"Tudo opcional. Banner até 2 MB, até 5 imagens de galeria (2 MB cada) e trailer do YouTube com duração máxima recomendada de 2 minutos.",validar:(w)=>{const f=w.arquivos.banner;const g=w.arquivos.galeria||[];if(f&&f.size>2*1024*1024)return "O banner passa de 2 MB.";if(g.length>5)return "Escolha no máximo 5 imagens.";if(g.some(x=>x.size>2*1024*1024))return "Cada imagem da galeria pode ter até 2 MB.";return ""; }},
     {id:"declaracao_direito",rotulo:"Declaração de direito",pergunta:"O jogo é seu?",tipo:"checkbox",texto:"Declaro que este jogo é meu, ou que eu tenho o direito de publicar ele, e que ele não copia o jogo de outra pessoa.",obrigatorio:true,validar:(w)=>w.valores.declaracao_direito?"":"Para publicar o jogo, marque a declaração de que o jogo é seu, ou que você tem o direito de publicar ele, e que ele não copia o jogo de outra pessoa."},
@@ -1586,14 +1586,14 @@ function iniciarWizardCriar(){wzCriar("criar",WZ_CRIAR);}
 function iniciarWizardJogo(tipo){
   WZ_PLATAFORMA=tipo||"navegador";
   const config={
-    navegador:{accept:".html,.zip",ajuda:"Envie HTML ou ZIP, até 45 MB.",validos:[".html",".zip"]},
-    windows:{accept:".exe",ajuda:"Envie o executável Windows .exe, até 45 MB.",validos:[".exe"]},
-    android:{accept:".apk",ajuda:"Envie o pacote Android .apk, até 45 MB.",validos:[".apk"]},
-    linux:{accept:".AppImage,.deb,.rpm,.tar.gz,.zip",ajuda:"Envie .AppImage, .deb, .rpm, .tar.gz ou ZIP, até 45 MB.",validos:[".appimage",".deb",".rpm",".tar.gz",".zip"]}
+    navegador:{accept:".html,.zip",ajuda:"HTML ou ZIP de até 45 MB.",maxBytes:45*1024*1024,maxMb:45,validos:[".html",".zip"]},
+    windows:{accept:".exe",ajuda:"Executável Windows .exe de até 70 MB.",maxBytes:70*1024*1024,maxMb:70,validos:[".exe"]},
+    android:{accept:".apk",ajuda:"Pacote Android .apk de até 65 MB.",maxBytes:65*1024*1024,maxMb:65,validos:[".apk"]},
+    linux:{accept:".AppImage,.deb,.rpm,.tar.gz,.zip",ajuda:"Pacote Linux de até 75 MB (.AppImage, .deb, .rpm, .tar.gz ou ZIP).",maxBytes:75*1024*1024,maxMb:75,validos:[".appimage",".deb",".rpm",".tar.gz",".zip"]}
   }[WZ_PLATAFORMA];
   const campo=WZ_JOGO.passos.find(p=>p.id==="arquivo");
   campo.accept=config.accept;campo.ajuda=config.ajuda;
-  campo.validar=(w)=>{const f=w.arquivos.arquivo||w.arquivos.arquivo_gerenciador;if(!f)return "Escolha o arquivo do jogo.";const n=(f.name||"").toLowerCase();return config.validos.some(ext=>n.endsWith(ext))?"":"Formato inválido para a plataforma escolhida.";};
+  campo.validar=(w)=>{const f=w.arquivos.arquivo||w.arquivos.arquivo_gerenciador;if(!f)return "Escolha o arquivo do jogo.";const n=(f.name||"").toLowerCase();if(!config.validos.some(ext=>n.endsWith(ext)))return "Formato inválido para a plataforma escolhida.";if(f.size>config.maxBytes)return "O arquivo passa do limite de "+config.maxMb+" MB para esta plataforma.";return "";};
   wzCriar("jogo",WZ_JOGO);
 }
 async function sair(){try{await api("/api/estudios/sair",{method:"POST",body:"{}"});}catch(e){} _estudio=null;document.getElementById("menu-dona").hidden=true;mostrarInicio();toast("Você saiu do estúdio.");}
