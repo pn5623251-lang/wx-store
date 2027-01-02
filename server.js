@@ -1012,6 +1012,8 @@ app.post("/api/jogos", exigirLogin, protegerUpload, uploadJogo, async (req, res)
     }
 
     await db.query("COMMIT");
+    cacheJogosHtml.delete(String(id));
+    cacheListasJogos.clear();
     const nomePlataforma = {navegador:"Navegador",windows:"Windows",android:"Android",linux:"Linux"}[plataforma];
     const cadastroJogo = await db.query("SELECT j.nome, e.nome AS estudio, e.email AS estudio_email FROM jogos j JOIN estudios e ON e.id=j.estudio_id WHERE j.id=$1", [id]);
     if (cadastroJogo.rows[0]) {
@@ -1165,6 +1167,8 @@ app.patch("/api/painel/jogos/:id", exigirLogin, exigirDona, async (req, res) => 
   if (!["no_ar", "fora_do_ar", "oculto"].includes(status)) return res.status(400).json({ erro: "Status inválido." });
   try {
     await db.query("UPDATE jogos SET status = $1, atualizado_em = now() WHERE id = $2", [status, req.params.id]);
+    cacheListasJogos.clear();
+    cacheJogosHtml.delete(String(req.params.id));
     res.json({ ok: true });
   } catch (erro) { res.status(500).json({ erro: "Não deu para mudar o jogo." }); }
 });
@@ -1173,6 +1177,8 @@ app.delete("/api/painel/jogos/:id", exigirLogin, exigirDona, async (req, res) =>
   const db = bancoOuErro(res); if (!db) return;
   try {
     await db.query("DELETE FROM jogos WHERE id = $1", [req.params.id]);
+    cacheListasJogos.clear();
+    cacheJogosHtml.delete(String(req.params.id));
     res.json({ ok: true });
   } catch (erro) { res.status(500).json({ erro: "Não deu para apagar o jogo." }); }
 });
