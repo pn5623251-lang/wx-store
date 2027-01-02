@@ -1097,10 +1097,10 @@ async function carregarDetalhe(){
       +(jogo.icone_url?'<img class="detalhe-icone" src="'+esc(jogo.icone_url)+'" alt="">':'')
       +'<h2 style="margin:12px 0 2px;font-size:26px">'+esc(jogo.nome)+'</h2>'
       +'<p style="margin:0;color:var(--mut)"><small>por '+esc(jogo.estudio)+' · '+esc(jogo.categoria)+' · '+(jogo.plays||0)+' plays · '+(jogo.curtidas||0)+' curtidas</small></p>'
-      +'<p style="margin:4px 0 0;color:var(--mut)"><small>Publicado '+new Date(jogo.criado_em).toLocaleDateString("pt-BR")+' · versão '+(jogo.versao_atual||1)+'</small></p>'
+      +'<p style="margin:4px 0 0;color:var(--mut)"><small>Publicado '+new Date(jogo.criado_em).toLocaleDateString("pt-BR")+' · versão '+(jogo.versao_atual||1)+' · '+esc((jogo.plataformas||[]).join(" / "))+'</small></p>'
       +(jogo.revisao_status&&jogo.revisao_status!=="aprovado"?'<div class="aviso-banco"><b>Revisão: '+(jogo.revisao_status==="recusado"?"Recusado":"Em revisão")+'.</b> '+(jogo.revisao_status==="recusado"?"Este jogo não aparece na vitrine.": "Este jogo ainda não aparece na vitrine.")+(jogo.revisao_motivo?' Motivo: '+esc(jogo.revisao_motivo):'')+'</div>':'')
       +(ehDona&&jogo.revisao_status==="em_revisao"?'<div class="botoes"><button class="btn verde" onclick="aprovarJogo('+jogo.id+')">Aprovar jogo</button><button class="btn escuro" onclick="recusarJogo('+jogo.id+')">Recusar jogo</button></div>':'')
-      +'<button class="btn verde detalhe-jogar" onclick="jogar('+jogo.id+')">JOGAR AGORA</button>'
+      +(jogo.plataformas&&jogo.plataformas.includes("Navegador")?'<button class="btn verde detalhe-jogar" onclick="jogar('+jogo.id+')">JOGAR AGORA</button>':'<button class="btn verde detalhe-jogar" onclick="location.href=\'/api/jogos/'+jogo.id+'/baixar\'">BAIXAR JOGO</button>')
       +'<div class="detalhe-acoes">'
       +'<button class="detalhe-acao icone '+(curtiu?"curtido":"")+'" aria-label="'+(curtiu?"Descurtir":"Curtir")+'" title="'+(curtiu?"Descurtir":"Curtir")+'" onclick="curtir('+jogo.id+')">'+(curtiu?"♥":"♡")+'</button>'
       +'<div class="menu3"><button class="detalhe-acao icone" aria-label="Mais opções" title="Mais opções" onclick="document.getElementById(\'menu-jogo\').hidden=!document.getElementById(\'menu-jogo\').hidden">···</button>'
@@ -1223,22 +1223,26 @@ function mostrarCriar(){
   iniciarWizardCriar();
 }
 function voltarParaEstudio(){mostrarEstudio();}
-function mostrarPublicarJogo(editar){
-  // Publicar jogo é uma página só, fundo verde pastel.
-  // Jogo NOVO usa o assistente passo a passo; ATUALIZAR um jogo já
-  // publicado usa o formulário inteiro de antes (sem wizard).
+let WZ_PLATAFORMA="navegador";
+function mostrarPublicarJogo(editar,tipo){
   const aba=document.getElementById("aba-publicar");
   if(aba){document.getElementById("publicar-area").appendChild(aba);aba.classList.add("ativo");}
-  const form=document.getElementById("form-jogo");
-  const wz=document.getElementById("wizard-jogo");
+  const form=document.getElementById("form-jogo"), wz=document.getElementById("wizard-jogo");
   const ehEditar=!!editar||(document.getElementById("jogo_id_editar")&&document.getElementById("jogo_id_editar").value);
-  if(ehEditar){
-    if(wz)wz.hidden=true;
-    if(form)form.hidden=false;
-  }else{
+  if(ehEditar){if(wz)wz.hidden=true;if(form)form.hidden=false;}
+  else{
     if(form)form.hidden=true;
     const hid=document.getElementById("jogo_id_editar");if(hid)hid.value="";
-    if(wz){wz.hidden=false;iniciarWizardJogo();}
+    if(wz){
+      wz.hidden=false;
+      if(!tipo){
+        wz.innerHTML='<div class="wz-card"><h2 class="wz-numero">O que você quer publicar?</h2><p class="wz-pergunta">Escolha a plataforma do jogo.</p><div class="wz-plataformas">'
+          +'<button type="button" class="btn verde grande" onclick="mostrarPublicarJogo(false,\'navegador\')">Publicar jogo de navegador</button>'
+          +'<button type="button" class="btn azul grande" onclick="mostrarPublicarJogo(false,\'linux\')">Publicar jogo Linux</button>'
+          +'<button type="button" class="btn escuro grande" onclick="mostrarPublicarJogo(false,\'windows\')">Publicar jogo Windows</button>'
+          +'<button type="button" class="btn verde grande" onclick="mostrarPublicarJogo(false,\'android\')">Publicar jogo Android</button></div><button type="button" class="btn escuro" onclick="voltarParaEstudio()">Voltar</button></div>';
+      }else iniciarWizardJogo(tipo);
+    }
   }
   mostrarView("view-publicar-jogo");
 }
@@ -1299,12 +1303,11 @@ function wzCampoHtml(p,w){
   if(p.tipo==="arquivos"){
     const n1=w.arquivos.arquivo?'<div class="wz-arquivo-nome">Escolhido: '+esc(w.arquivos.arquivo.name)+'</div>':"";
     const n2=w.arquivos.arquivo_gerenciador?'<div class="wz-arquivo-nome">Escolhido: '+esc(w.arquivos.arquivo_gerenciador.name)+'</div>':"";
-    return '<div class="wz-rotulo">ARQUIVO DO JOGO (.HTML OU .ZIP) <span class="obr">(obrigatório)</span></div>'
-      +'<input type="file" id="'+base+'arquivo" accept=".html,.zip" onchange="wzArquivo(\''+w.id+'\',\'arquivo\',this)">'+n1
+    return '<div class="wz-rotulo">ARQUIVO DO JOGO <span class="obr">(obrigatório)</span></div>'
+      +'<input type="file" id="'+base+'arquivo" accept="'+esc(p.accept||".html,.zip")+'" onchange="wzArquivo(\''+w.id+'\',\'arquivo\',this)">'+n1
       +'<div class="wz-rotulo">OU PELO GERENCIADOR DE ARQUIVOS</div>'
-      +'<input type="file" id="'+base+'arquivo_gerenciador" onchange="wzArquivo(\''+w.id+'\',\'arquivo_gerenciador\',this)">'+n2
-      +'<button type="button" class="btn azul" onclick="wzTestar(\''+w.id+'\')">TESTAR JOGO</button>'
-      +'<div id="wz-preview-'+w.id+'" class="wz-preview" hidden></div>';
+      +'<input type="file" id="'+base+'arquivo_gerenciador" accept="'+esc(p.accept||".html,.zip")+'" onchange="wzArquivo(\''+w.id+'\',\'arquivo_gerenciador\',this)">'+n2
+      +(WZ_PLATAFORMA==="navegador"?'<button type="button" class="btn azul" onclick="wzTestar(\''+w.id+'\')">TESTAR JOGO</button><div id="wz-preview-'+w.id+'" class="wz-preview" hidden></div>':'');
   }
   const tipoHtml={texto:"text",email:"email",tel:"tel",senha:"password",numero:"number"}[p.tipo]||"text";
   return rotulo+'<input type="'+tipoHtml+'" id="'+base+p.id+'" value="'+esc(val)+'" placeholder="'+esc(p.placeholder||"")+'"'+(p.tipo==="numero"?' min="1" max="120"':"")+(p.tipo==="email"?' autocomplete="email"':"")+(p.tipo==="senha"?' autocomplete="new-password"':"")+(p.tipo==="tel"?' autocomplete="tel"':"")+'>';
@@ -1563,6 +1566,7 @@ const WZ_JOGO={
     fd.append("tem_som",v.tem_som||"Sim");
     fd.append("funciona_offline",v.funciona_offline||"Não sei");
     fd.append("versao_jogo",(v.versao_jogo||"").trim()||"1.0");
+    fd.append("plataforma",WZ_PLATAFORMA);
     if(w.arquivos.arquivo)fd.append("arquivo",w.arquivos.arquivo);
     if(w.arquivos.arquivo_gerenciador)fd.append("arquivo_gerenciador",w.arquivos.arquivo_gerenciador);
     if(w.arquivos.icone)fd.append("icone",w.arquivos.icone);
@@ -1579,7 +1583,19 @@ const WZ_JOGO={
   }
 };
 function iniciarWizardCriar(){wzCriar("criar",WZ_CRIAR);}
-function iniciarWizardJogo(){wzCriar("jogo",WZ_JOGO);}
+function iniciarWizardJogo(tipo){
+  WZ_PLATAFORMA=tipo||"navegador";
+  const config={
+    navegador:{accept:".html,.zip",ajuda:"Envie HTML ou ZIP, até 45 MB.",validos:[".html",".zip"]},
+    windows:{accept:".exe",ajuda:"Envie o executável Windows .exe, até 45 MB.",validos:[".exe"]},
+    android:{accept:".apk",ajuda:"Envie o pacote Android .apk, até 45 MB.",validos:[".apk"]},
+    linux:{accept:".AppImage,.deb,.rpm,.tar.gz,.zip",ajuda:"Envie .AppImage, .deb, .rpm, .tar.gz ou ZIP, até 45 MB.",validos:[".appimage",".deb",".rpm",".tar.gz",".zip"]}
+  }[WZ_PLATAFORMA];
+  const campo=WZ_JOGO.passos.find(p=>p.id==="arquivo");
+  campo.accept=config.accept;campo.ajuda=config.ajuda;
+  campo.validar=(w)=>{const f=w.arquivos.arquivo||w.arquivos.arquivo_gerenciador;if(!f)return "Escolha o arquivo do jogo.";const n=(f.name||"").toLowerCase();return config.validos.some(ext=>n.endsWith(ext))?"":"Formato inválido para a plataforma escolhida.";};
+  wzCriar("jogo",WZ_JOGO);
+}
 async function sair(){try{await api("/api/estudios/sair",{method:"POST",body:"{}"});}catch(e){} _estudio=null;document.getElementById("menu-dona").hidden=true;mostrarInicio();toast("Você saiu do estúdio.");}
 async function carregarEstudio(){
   const area=document.getElementById("estudio-area");
@@ -1700,7 +1716,7 @@ function renderPainel(area,estudio){
     +'<button onclick="mostrarInicio()">Voltar pra loja</button>'
     +'<button onclick="sair()">Sair do estúdio</button></div>'
     +'<div class="comissao-linha"><div class="comissao-box"><div class="rotulo">COMISSÃO</div><div class="valor">R$ <span id="comissao-disp">…</span> <span style="font-size:14px;font-weight:600;color:var(--mut)">pra sacar</span></div><div class="mat">R$ <span id="comissao-mat">…</span> maturando</div></div>'
-    +'<button class="btn-publicar" onclick="mostrarPublicarJogo()">Publicar jogo<small>Jogo de navegador, grátis</small></button></div>'
+    +'<button class="btn-publicar" onclick="mostrarPublicarJogo()">Publicar jogo<small>Escolha a plataforma</small></button></div>'
     +'<div class="aba" id="aba-publicar"><h3 style="margin:16px 0 6px">Publicar jogo</h3>'
     +'<div class="aviso-banco"><b>Seu jogo vai para revisão antes de aparecer na loja.</b> Depois que você publicar, a dona olha o jogo e aprova ou recusa. Se recusar, ela escreve o motivo e você vê o motivo aqui, nos seus jogos. A aprovação leva no mínimo 6 horas. A gente avisa aqui no seu painel quando decidir.</div>'
     +'<div class="erro" id="jogo-erro"></div>'
