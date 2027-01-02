@@ -90,7 +90,7 @@ CREATE TABLE IF NOT EXISTS versoes_jogo (
   id          SERIAL PRIMARY KEY,
   jogo_id     INTEGER NOT NULL REFERENCES jogos(id) ON DELETE CASCADE,
   numero      INTEGER NOT NULL,
-  tipo_arquivo TEXT NOT NULL CHECK (tipo_arquivo IN ('html', 'zip')),
+  tipo_arquivo TEXT NOT NULL CHECK (tipo_arquivo IN ('html', 'zip', 'windows', 'android', 'linux')),
   nome_arquivo TEXT NOT NULL,
   tamanho_bytes BIGINT NOT NULL DEFAULT 0,
   conteudo_html TEXT,
