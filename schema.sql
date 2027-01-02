@@ -95,10 +95,29 @@ CREATE TABLE IF NOT EXISTS versoes_jogo (
   tamanho_bytes BIGINT NOT NULL DEFAULT 0,
   conteudo_html TEXT,
   arquivo_zip BYTEA,
+  arquivo_url TEXT,
   criado_em   TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (jogo_id, numero)
 );
 CREATE INDEX IF NOT EXISTS idx_versoes_jogo ON versoes_jogo (jogo_id, numero DESC);
+-- ------------------------------------------------------------
+-- 3B) UPLOADS GRANDES — registra o envio direto para armazenamento.
+-- O registro é gravado quando o armazenamento confirma o upload,
+-- independentemente de a página do estúdio continuar aberta.
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS uploads_jogos (
+  upload_id TEXT PRIMARY KEY,
+  estudio_id INTEGER NOT NULL REFERENCES estudios(id) ON DELETE CASCADE,
+  plataforma TEXT NOT NULL CHECK (plataforma IN ('windows', 'android', 'linux')),
+  nome_arquivo TEXT NOT NULL,
+  arquivo_url TEXT NOT NULL,
+  arquivo_path TEXT NOT NULL,
+  tamanho_bytes BIGINT NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'pronto' CHECK (status IN ('pronto', 'consumido')),
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+  consumido_em TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_uploads_jogos_estudio ON uploads_jogos (estudio_id, criado_em DESC);
 
 -- ------------------------------------------------------------
 -- 4) CURTIDAS — um aparelho pode curtir um jogo uma vez só.
