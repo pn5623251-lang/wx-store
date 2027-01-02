@@ -234,3 +234,28 @@ ALTER TABLE jogos ADD COLUMN IF NOT EXISTS revisado_em TIMESTAMPTZ;
 ALTER TABLE jogos ADD COLUMN IF NOT EXISTS revisado_por TEXT;
 CREATE INDEX IF NOT EXISTS idx_jogos_revisao ON jogos (revisao_status);
 ALTER TABLE estudios ADD COLUMN IF NOT EXISTS marca_registrada TEXT;
+
+-- ------------------------------------------------------------
+-- VERSÕES PENDENTES (1.2.0, 02/01/2027) — para bancos que já existem
+-- Atualização de jogo aprovado não derruba a publicada: arquivo e
+-- metadados novos ficam pendentes até a dona aprovar. Recusar
+-- descarta a pendente e a publicada continua. Ver também
+-- migrations/20270102_versoes_pendentes.sql (o servidor aplica
+-- sozinho no boot, de forma idempotente).
+-- ------------------------------------------------------------
+ALTER TABLE jogos ADD COLUMN IF NOT EXISTS galeria_urls TEXT[] NOT NULL DEFAULT '{}';
+ALTER TABLE jogos ADD COLUMN IF NOT EXISTS trailer_url TEXT;
+ALTER TABLE versoes_jogo ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'publicada';
+ALTER TABLE jogos ADD COLUMN IF NOT EXISTS pendente_dados JSONB;
+ALTER TABLE jogos ADD COLUMN IF NOT EXISTS tem_pendente BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE jogos ADD COLUMN IF NOT EXISTS pendente_motivo TEXT;
+CREATE INDEX IF NOT EXISTS idx_versoes_jogo_status ON versoes_jogo (jogo_id, status, numero DESC);
+CREATE TABLE IF NOT EXISTS curtidas_idempotencia (
+  jogo_id INTEGER NOT NULL REFERENCES jogos(id) ON DELETE CASCADE,
+  aparelho TEXT NOT NULL,
+  idempotency_key TEXT NOT NULL,
+  curtido BOOLEAN NOT NULL,
+  total_curtidas INTEGER NOT NULL DEFAULT 0,
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (jogo_id, aparelho, idempotency_key)
+);

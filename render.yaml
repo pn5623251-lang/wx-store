@@ -27,3 +27,11 @@ services:
         value: wxgames.oficial@gmail.com
       - key: SAQUE_MINIMO_CENTAVOS
         value: 2000
+      # WX Database é opcional: sem preencher, a integração fica
+      # desligada e a loja segue só no Postgres/Neon.
+      - key: WX_DATABASE_URL
+        sync: false
+      - key: WX_DATABASE_API_KEY
+        sync: false
+      - key: WX_DATABASE_TIMEOUT_MS
+        value: 5000
