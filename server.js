@@ -42,6 +42,7 @@ const AdmZip = require("adm-zip");
 const bcrypt = require("bcryptjs");
 const multer = require("multer");
 const { Pool } = require("pg");
+const { Readable } = require("node:stream");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -79,6 +80,12 @@ const migracaoFormatos = pool
   ? pool.query("ALTER TABLE versoes_jogo DROP CONSTRAINT IF EXISTS versoes_jogo_tipo_arquivo_check")
       .then(() => pool.query("ALTER TABLE versoes_jogo ADD CONSTRAINT versoes_jogo_tipo_arquivo_check CHECK (tipo_arquivo IN ('html','zip','windows','android','linux'))"))
       .catch((erro) => { console.error("Falha ao habilitar formatos executáveis:", erro.message); throw erro; })
+  : Promise.resolve();
+const migracaoUploads = pool
+  ? pool.query("ALTER TABLE versoes_jogo ADD COLUMN IF NOT EXISTS arquivo_url TEXT")
+      .then(() => pool.query("CREATE TABLE IF NOT EXISTS uploads_jogos (upload_id TEXT PRIMARY KEY, estudio_id INTEGER NOT NULL REFERENCES estudios(id) ON DELETE CASCADE, plataforma TEXT NOT NULL CHECK (plataforma IN ('windows','android','linux')), nome_arquivo TEXT NOT NULL, arquivo_url TEXT NOT NULL, arquivo_path TEXT NOT NULL, tamanho_bytes BIGINT NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pronto' CHECK (status IN ('pronto','consumido')), criado_em TIMESTAMPTZ NOT NULL DEFAULT now(), consumido_em TIMESTAMPTZ)"))
+      .then(() => pool.query("CREATE INDEX IF NOT EXISTS idx_uploads_jogos_estudio ON uploads_jogos (estudio_id, criado_em DESC)"))
+      .catch((erro) => { console.error("Falha na migração dos uploads grandes:", erro.message); throw erro; })
   : Promise.resolve();
 function bancoOuErro(res) {
   if (!pool) {
@@ -299,6 +306,55 @@ const uploadJogo = upload.fields([
   { name: "galeria", maxCount: 5 },
 ]);
 
+// Upload direto para o Upstash Blob. Os bytes não passam pelo servidor Render.
+let uploadsBlob = null;
+let uploadsBlobErro = null;
+const uploadsBlobReady = process.env.UPSTASH_BLOB_TOKEN ? import("@upstash/blob").then(({ BlobError, uploadHandler }) => {
+  const extensoes = { windows: [".exe"], android: [".apk"], linux: [".appimage", ".deb", ".rpm", ".tar.gz", ".zip"] };
+  const rotas = {};
+  for (const plataforma of Object.keys(extensoes)) {
+    rotas[plataforma] = {
+      onBeforeUpload: ({ ctx, file }) => {
+        const nome = String(file.name || "").replace(/[\\\\/\\r\\n]/g, "_").slice(0, 180);
+        if (!extensoes[plataforma].some(ext => nome.toLowerCase().endsWith(ext))) throw new BlobError("invalid_input", { message: "Formato inválido para a plataforma." });
+        if (!Number.isFinite(Number(file.size)) || Number(file.size) <= 0 || Number(file.size) > 500 * 1024 * 1024) throw new BlobError("too_large", { message: "O arquivo deve ter até 500 MB." });
+        return { path: "jogos/" + ctx.id + "/" + crypto.randomUUID() + "-" + nome, metadata: { plataforma, nome_arquivo: nome } };
+      },
+      onUploadComplete: async ({ ctx, uploadId, metadata, path: blobPath, url, file }) => {
+        await migracaoUploads;
+        await pool.query("INSERT INTO uploads_jogos (upload_id, estudio_id, plataforma, nome_arquivo, arquivo_url, arquivo_path, tamanho_bytes, status) VALUES ($1,$2,$3,$4,$5,$6,$7,'pronto') ON CONFLICT (upload_id) DO UPDATE SET arquivo_url=EXCLUDED.arquivo_url, arquivo_path=EXCLUDED.arquivo_path, tamanho_bytes=EXCLUDED.tamanho_bytes, status='pronto'", [uploadId, ctx.id, metadata.plataforma, metadata.nome_arquivo, url, blobPath, Number(file.size) || 0]);
+        return { uploadId };
+      }
+    };
+  }
+  uploadsBlob = uploadHandler({
+    constraints: { maxSize: "500mb" }, multipart: true,
+    context: async request => {
+      const estudio = await estudioDaSessao({ headers: { cookie: request.headers.get("cookie") || "" } });
+      if (!estudio || !estudio.aceito_termos) throw new BlobError("unauthorized");
+      return { id: estudio.id };
+    },
+    routes: rotas
+  });
+}).catch(erro => { uploadsBlobErro = erro; console.error("Falha ao iniciar upload Blob:", erro.message); }) : Promise.resolve();
+
+// Esta rota vem ANTES dos body parsers para preservar o fluxo de upload do SDK.
+app.all("/api/upload", async (req, res) => {
+  try {
+    await uploadsBlobReady;
+    if (!uploadsBlob) return res.status(503).json({ erro: "Armazenamento de arquivos grandes indisponível." });
+    const headers = new Headers();
+    for (const [nome, valor] of Object.entries(req.headers)) { if (Array.isArray(valor)) valor.forEach(v => headers.append(nome, v)); else if (valor !== undefined) headers.set(nome, String(valor)); }
+    const init = { method: req.method, headers };
+    if (req.method !== "GET" && req.method !== "HEAD") { init.body = Readable.toWeb(req); init.duplex = "half"; }
+    const request = new Request(new URL(req.originalUrl, req.protocol + "://" + req.get("host")), init);
+    const handler = uploadsBlob[req.method];
+    if (!handler) return res.status(405).end();
+    const resposta = await handler(request);
+    res.status(resposta.status); resposta.headers.forEach((v, k) => res.setHeader(k, v));
+    return res.end(Buffer.from(await resposta.arrayBuffer()));
+  } catch (erro) { console.error("Erro na rota de upload Blob:", erro.message); if (!res.headersSent) return res.status(500).json({ erro: "Não foi possível iniciar o envio." }); res.end(); }
+});
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, "public")));
