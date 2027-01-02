@@ -52,7 +52,14 @@ const DONA_EMAIL = (process.env.DONA_EMAIL || "wxgames.oficial@gmail.com").toLow
 const SAQUE_MINIMO_CENTAVOS = parseInt(process.env.SAQUE_MINIMO_CENTAVOS || "2000", 10); // R$ 20,00
 const VALOR_PLAY_CENTAVOS = 0.5; // R$ 0,005 por play válido = R$ 5,00 a cada 1.000 plays
 const SEGUNDOS_MINIMOS_PLAY = 30;
-const MAX_ARQUIVO_BYTES = 45 * 1024 * 1024; // 45 MB
+const MAX_ARQUIVO_BYTES = 75 * 1024 * 1024; // teto técnico por arquivo
+const MAX_REQUISICAO_UPLOAD_BYTES = 95 * 1024 * 1024;
+const LIMITES_ARQUIVO_PLATAFORMA = {
+  navegador: 45 * 1024 * 1024,
+  windows: 70 * 1024 * 1024,
+  android: 65 * 1024 * 1024,
+  linux: 75 * 1024 * 1024,
+};
 
 // ------------------------------------------------------------
 // Banco de dados (Neon). Se não houver DATABASE_URL, o servidor
@@ -240,12 +247,32 @@ function extrairIndexDoZip(bufferZip) {
   return zip.readAsText(entrada);
 }
 
-// Upload dos arquivos de jogo: até 45 MB por arquivo; total por publicação até 90 MB.
-// Ícone e banner: imagem até 2 MB (o limite de 2 MB é conferido na rota).
+// Uploads: limites por plataforma e proteção para não acumular vários arquivos grandes na RAM.
 const MAX_IMAGEM_BYTES = 2 * 1024 * 1024; // 2 MB
+let uploadEmAndamento = false;
+function protegerUpload(req, res, next) {
+  const tamanhoDeclarado = Number(req.headers["content-length"] || 0);
+  if (tamanhoDeclarado > MAX_REQUISICAO_UPLOAD_BYTES) {
+    return res.status(413).json({ erro: "O envio completo passa do limite de 95 MB. Reduza o arquivo ou as imagens extras." });
+  }
+  if (uploadEmAndamento) {
+    return res.status(429).json({ erro: "Já existe outro envio em andamento. Aguarde um pouco e tente novamente." });
+  }
+  uploadEmAndamento = true;
+  let liberado = false;
+  const liberar = () => {
+    if (liberado) return;
+    liberado = true;
+    uploadEmAndamento = false;
+  };
+  res.once("finish", liberar);
+  res.once("close", liberar);
+  req.once("aborted", liberar);
+  next();
+}
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_ARQUIVO_BYTES },
+  limits: { fileSize: MAX_ARQUIVO_BYTES, files: 8, fields: 40, parts: 48, fieldSize: 64 * 1024 },
   fileFilter: (req, arquivo, cb) => {
     const nome = (arquivo.originalname || "").toLowerCase();
     if (arquivo.fieldname === "icone" || arquivo.fieldname === "banner" || arquivo.fieldname === "galeria") {
@@ -726,7 +753,7 @@ app.post("/api/estudios/eu/saques", exigirLogin, async (req, res) => {
 // API — PUBLICAR JOGO DE NAVEGADOR
 // Cada publicação cria uma NOVA VERSÃO e guarda a antiga.
 // ------------------------------------------------------------
-app.post("/api/jogos", exigirLogin, uploadJogo, async (req, res) => {
+app.post("/api/jogos", exigirLogin, protegerUpload, uploadJogo, async (req, res) => {
   const db = bancoOuErro(res); if (!db) return;
   try {
     const nome = String(req.body.nome || "").trim().slice(0, 120);
@@ -763,6 +790,11 @@ app.post("/api/jogos", exigirLogin, uploadJogo, async (req, res) => {
     if (!permitidosPorPlataforma[plataforma]) return res.status(400).json({ erro: "Escolha uma plataforma válida." });
     const tipo = (permitidosPorPlataforma[plataforma].find(([ext]) => arquivoJogo.originalname.toLowerCase().endsWith(ext)) || [null,null])[1];
     if (!tipo) return res.status(400).json({ erro: "O arquivo não corresponde à plataforma escolhida." });
+    const limitePlataforma = LIMITES_ARQUIVO_PLATAFORMA[plataforma];
+    if (arquivoJogo.size > limitePlataforma) {
+      const limiteMb = Math.floor(limitePlataforma / (1024 * 1024));
+      return res.status(413).json({ erro: "Este arquivo passa do limite de " + limiteMb + " MB para " + plataforma + "." });
+    }
     function dataUrlImagem(f) {
       if (!f) return null;
       if (f.size > MAX_IMAGEM_BYTES) return "grande";
@@ -822,13 +854,14 @@ app.post("/api/jogos", exigirLogin, uploadJogo, async (req, res) => {
     res.status(201).json({ ok: true, jogo_id: id, versao: numeroVersao, plataformas: [nomePlataforma], revisao_status: "em_revisao", aviso: "Seu jogo foi enviado para revisão. Ele aparece na loja depois que a dona aprovar." });
   } catch (erro) {
     await db.query("ROLLBACK").catch(() => {});
-    if (erro.message && erro.message.includes("45")) return res.status(413).json({ erro: "O arquivo passa de 45 MB." });
     res.status(500).json({ erro: "Não deu para publicar o jogo." });
   }
 });
 
 app.use((erro, req, res, next) => {
-  if (erro && erro.code === "LIMIT_FILE_SIZE") return res.status(413).json({ erro: "O arquivo passa de 45 MB." });
+  if (erro && erro.code === "LIMIT_FILE_SIZE") return res.status(413).json({ erro: "Um dos arquivos passa do limite técnico de 75 MB." });
+  if (erro && erro.code === "LIMIT_FILE_COUNT") return res.status(400).json({ erro: "Envie apenas um arquivo de jogo, um ícone, um banner e até 5 imagens na galeria." });
+  if (erro && (erro.code === "LIMIT_FIELD_COUNT" || erro.code === "LIMIT_PART_COUNT" || erro.code === "LIMIT_FIELD_VALUE")) return res.status(400).json({ erro: "O formulário tem campos ou anexos demais. Confira os arquivos e tente novamente." });
   if (erro && (/Formato de arquivo/.test(erro.message) || /Envie uma imagem válida/.test(erro.message))) return res.status(400).json({ erro: erro.message });
   next(erro);
 });
