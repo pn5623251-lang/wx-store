@@ -113,13 +113,13 @@ if (DATABASE_URL) {
 const migracaoFormatos = pool
   ? pool.query("ALTER TABLE versoes_jogo DROP CONSTRAINT IF EXISTS versoes_jogo_tipo_arquivo_check")
       .then(() => pool.query("ALTER TABLE versoes_jogo ADD CONSTRAINT versoes_jogo_tipo_arquivo_check CHECK (tipo_arquivo IN ('html','zip','windows','android','linux'))"))
-      .catch((erro) => { console.error("Falha ao habilitar formatos executáveis:", erro.message); throw erro; })
+      .catch((erro) => { console.error("Falha ao habilitar formatos executáveis; servidor continuará em manutenção:", erro.message); })
   : Promise.resolve();
 const migracaoUploads = pool
   ? pool.query("ALTER TABLE versoes_jogo ADD COLUMN IF NOT EXISTS arquivo_url TEXT")
       .then(() => pool.query("CREATE TABLE IF NOT EXISTS uploads_jogos (upload_id TEXT PRIMARY KEY, estudio_id INTEGER NOT NULL REFERENCES estudios(id) ON DELETE CASCADE, plataforma TEXT NOT NULL CHECK (plataforma IN ('windows','android','linux')), nome_arquivo TEXT NOT NULL, arquivo_url TEXT NOT NULL, arquivo_path TEXT NOT NULL, tamanho_bytes BIGINT NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pronto' CHECK (status IN ('pronto','consumido')), criado_em TIMESTAMPTZ NOT NULL DEFAULT now(), consumido_em TIMESTAMPTZ)"))
       .then(() => pool.query("CREATE INDEX IF NOT EXISTS idx_uploads_jogos_estudio ON uploads_jogos (estudio_id, criado_em DESC)"))
-      .catch((erro) => { console.error("Falha na migração dos uploads grandes:", erro.message); throw erro; })
+      .catch((erro) => { console.error("Falha na migração dos uploads grandes; servidor continuará em manutenção:", erro.message); })
   : Promise.resolve();
 const migracaoEmails = pool
   ? pool.query(`CREATE TABLE IF NOT EXISTS email_logs (
@@ -132,7 +132,7 @@ const migracaoEmails = pool
       erro TEXT,
       criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
     )`).then(() => pool.query("CREATE INDEX IF NOT EXISTS idx_email_logs_criado ON email_logs (criado_em DESC)"))
-    .catch((erro) => { console.error("Falha na migração do histórico de e-mails:", erro.message); throw erro; })
+    .catch((erro) => { console.error("Falha na migração do histórico de e-mails; servidor continuará em manutenção:", erro.message); })
   : Promise.resolve();
 async function registrarEmailLog(dados) {
   if (!pool) return;
