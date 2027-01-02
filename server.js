@@ -1183,6 +1183,25 @@ app.delete("/api/painel/jogos/:id", exigirLogin, exigirDona, async (req, res) =>
   } catch (erro) { res.status(500).json({ erro: "Não deu para apagar o jogo." }); }
 });
 
+// Diagnóstico separado do health check do Render: mostra se o banco responde.
+app.get("/saude/banco", async (req, res) => {
+  if (!pool) {
+    return res.status(503).json({ ok: false, servico: "wx-store", banco: "nao_configurado" });
+  }
+  try {
+    await pool.query("SELECT 1");
+    return res.json({ ok: true, servico: "wx-store", banco: "ok", hora: new Date().toISOString() });
+  } catch (erro) {
+    console.error("Diagnóstico do banco falhou:", erro.message);
+    return res.status(503).json({
+      ok: false,
+      servico: "wx-store",
+      banco: "erro",
+      mensagem: "Banco indisponível. Confira a conexão e os limites do provedor."
+    });
+  }
+});
+
 // ------------------------------------------------------------
 // Liga o servidor.
 // ------------------------------------------------------------
