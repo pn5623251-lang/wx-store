@@ -1402,10 +1402,10 @@ function mostrarPublicarJogo(editar,tipo){
       wz.hidden=false;
       if(!tipo){
         wz.innerHTML='<div class="wz-card"><h2 class="wz-numero">O que você quer publicar?</h2><p class="wz-pergunta">Escolha a plataforma do jogo.</p><div class="wz-plataformas">'
-          +'<button type="button" class="btn azul grande" onclick="mostrarPublicarJogo(false,\\'navegador\\')">Publicar jogo de navegador</button>'
-          +'<button type="button" class="btn escuro grande" onclick="mostrarPublicarJogo(false,\\'linux\\')">Publicar jogo Linux</button>'
-          +'<button type="button" class="btn escuro grande" onclick="mostrarPublicarJogo(false,\\'windows\\')">Publicar jogo Windows</button>'
-          +'<button type="button" class="btn escuro grande" onclick="mostrarPublicarJogo(false,\\'android\\')">Publicar jogo Android</button></div><button type="button" class="btn escuro" onclick="voltarParaEstudio()">Voltar</button></div>';
+          +'<button type="button" class="btn azul grande" onclick="mostrarPublicarJogo(false,\'navegador\')">Publicar jogo de navegador</button>'
+          +'<button type="button" class="btn escuro grande" onclick="mostrarPublicarJogo(false,\'linux\')">Publicar jogo Linux</button>'
+          +'<button type="button" class="btn escuro grande" onclick="mostrarPublicarJogo(false,\'windows\')">Publicar jogo Windows</button>'
+          +'<button type="button" class="btn escuro grande" onclick="mostrarPublicarJogo(false,\'android\')">Publicar jogo Android</button></div><button type="button" class="btn escuro" onclick="voltarParaEstudio()">Voltar</button></div>';
       }else iniciarWizardJogo(tipo);
     }
   }
