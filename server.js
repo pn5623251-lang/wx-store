@@ -431,6 +431,7 @@ app.get("/api/jogos/:id/jogar", async (req, res) => {
       [req.params.id]);
     if (!r.rows[0]) return res.status(404).send("Jogo não encontrado ou fora do ar.");
     const v = r.rows[0];
+    if (["windows","android","linux"].includes(v.tipo_arquivo)) return res.redirect(302, "/api/jogos/" + req.params.id + "/baixar");
     if (v.tipo_arquivo === "html") {
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       return res.send(v.conteudo_html || "");
@@ -751,7 +752,7 @@ app.post("/api/jogos", exigirLogin, uploadJogo, async (req, res) => {
       return res.status(400).json({ erro: "Marque a declaração de que o jogo não tem conteúdo adulto, violento, ilegal, de ódio ou que engane o jogador." });
     }
     const arquivoJogo = (req.files && req.files.arquivo && req.files.arquivo[0]) || (req.files && req.files.arquivo_gerenciador && req.files.arquivo_gerenciador[0]) || null;
-    if (!arquivoJogo) return res.status(400).json({ erro: "Envie o arquivo HTML ou ZIP do jogo de navegador." });
+    if (!arquivoJogo) return res.status(400).json({ erro: "Envie o arquivo do jogo para a plataforma escolhida." });
     const plataforma = String(req.body.plataforma || "navegador").toLowerCase();
     const permitidosPorPlataforma = {
       navegador: [[".html","html"],[".zip","zip"]],
