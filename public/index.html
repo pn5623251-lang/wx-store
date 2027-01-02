@@ -2132,6 +2132,21 @@ function denunciarJogo(id,nome){
   if(f){f.assunto.value="Denunciar um jogo";f.mensagem.value='Quero denunciar o jogo "'+nome+'" (id '+id+') porque: ';}
   toast("Conte o problema no formulário de contato.");
 }
+function agruparRevisaoDona(lista){
+  const grupos=new Map();
+  for(const j of lista||[]){
+    const chave=String(j.estudio_email||"").toLowerCase()+"::"+String(j.nome||"").trim().toLowerCase().replace(/\s+/g," ");
+    if(!grupos.has(chave))grupos.set(chave,[]);
+    grupos.get(chave).push(j);
+  }
+  return [...grupos.values()].map(grupo=>{
+    grupo.sort((a,b)=>{
+      const prioridade=j=>j.revisao_status==="em_revisao"?0:1;
+      return prioridade(a)-prioridade(b)||new Date(b.criado_em)-new Date(a.criado_em);
+    });
+    return {...grupo[0],duplicados:grupo.length};
+  });
+}
 async function carregarDona(){
   const area=document.getElementById("dona-area");
   if(!area) return;
@@ -2140,28 +2155,29 @@ async function carregarDona(){
     const es=await api("/api/painel/estudios");
     const sq=await api("/api/painel/saques").catch(()=>({saques:[]}));
     const rev=await api("/api/painel/revisao").catch(()=>({jogos:[]}));
-    const esperando=(rev.jogos||[]).filter(j=>j.revisao_status==="em_revisao");
-    const decididos=(rev.jogos||[]).filter(j=>j.revisao_status!=="em_revisao");
+    const jogosAgrupados=agruparRevisaoDona(rev.jogos||[]);
+    const esperando=jogosAgrupados.filter(j=>j.revisao_status==="em_revisao");
+    const decididos=jogosAgrupados.filter(j=>j.revisao_status!=="em_revisao");
     const rotRev=(j)=>j.revisao_status==="aprovado"?"Aprovado":(j.revisao_status==="recusado"?"Recusado":"Em revisão");
     area.innerHTML='<h3>Jogos em revisão ('+esperando.length+')</h3>'
     +'<p><small>Nenhum jogo vai para a vitrine sozinho. Aprova ou recusa aqui. Jogo recusado não aparece para ninguém, só para o estúdio dele, com o motivo.</small></p>'
-    +(esperando.length?esperando.map(j=>'<div class="revisao-card"><b>'+esc(j.nome)+'</b> · por '+esc(j.estudio)+' ('+esc(j.estudio_email||"")+') · '+esc(j.categoria||"Outros")+' · versão '+(j.versao_atual||1)+' · '+new Date(j.criado_em).toLocaleDateString("pt-BR")+'<br><small>'+esc(j.descricao||"")+'</small><div class="botoes"><button class="btn verde grande" onclick="aprovarJogo('+j.id+')">Aprovar</button><button class="btn escuro grande" onclick="recusarJogo('+j.id+')">Recusar</button><button class="btn escuro" onclick="location.href=\'/jogo?jogo='+j.id+'\'">Testar o jogo</button></div></div>').join(""):"<p>Nenhum jogo esperando revisão.</p>")
+    +(esperando.length?esperando.map(j=>'<div class="revisao-card"><b>'+esc(j.nome)+'</b> · por '+esc(j.estudio)+' ('+esc(j.estudio_email||"")+') · '+esc(j.categoria||"Outros")+' · versão '+(j.versao_atual||1)+' · '+new Date(j.criado_em).toLocaleDateString("pt-BR")+'<br><small>'+esc(j.descricao||"")+'</small><div class="botoes"><button class="btn verde grande" onclick="aprovarJogo('+j.id+',true)">Aprovar</button><button class="btn escuro grande" onclick="recusarJogo('+j.id+',true)">Recusar</button><button class="btn escuro" onclick="location.href=\'/jogo?jogo='+j.id+'\'">Testar o jogo</button></div></div>').join(""):"<p>Nenhum jogo esperando revisão.</p>")
     +(decididos.length?'<h3>Já decididos</h3>'+decididos.map(j=>'<p>'+esc(j.nome)+' · por '+esc(j.estudio)+' · '+rotRev(j)+(j.revisao_status==="recusado"&&j.revisao_motivo?' · Motivo: '+esc(j.revisao_motivo):'')+'</p>').join(""):"")
     +'<h3>Estúdios ('+es.estudios.length+')</h3>'+es.estudios.map(e=>'<p>'+esc(e.nome)+' · '+esc(e.email)+' · '+(e.jogos||0)+' jogo(s) · desde '+new Date(e.criado_em).toLocaleDateString("pt-BR")+'</p>').join("")
     +'<h3>Saques</h3>'+((sq.saques||[]).length?sq.saques.map(s=>'<p>R$ '+(s.valor_centavos/100).toFixed(2).replace(".",",")+' · '+esc(s.estudio)+' · '+esc(s.status)+' · Pix '+esc(s.chave_pix)+'<br><button class="btn escuro" onclick="resolverSaque('+s.id+',\'aprovado\')">Aprovar</button> <button class="btn escuro" onclick="resolverSaque('+s.id+',\'pago\')">Marcar pago</button> <button class="btn escuro" onclick="resolverSaque('+s.id+',\'recusado\')">Recusar</button></p>').join(""):"<p>Nenhum saque pedido.</p>")
     +'<h3>Todos os jogos</h3><p><small>Na vitrine, toca num jogo: no menu de três pontinhos a dona pode ocultar ou remover qualquer jogo.</small></p>';
   }catch(e){area.innerHTML='<div class="carrega-erro"><p>'+esc(e.message||"Não deu para carregar o painel da dona.")+'</p><button class="btn verde grande" onclick="carregarDona()">Tentar de novo</button></div>';}
 }
-async function aprovarJogo(id){
+async function aprovarJogo(id,aplicarDuplicados=false){
   if(!confirm("Aprovar este jogo? Ele aparece na vitrine na hora."))return;
-  try{await api("/api/painel/jogos/"+id+"/revisao",{method:"PATCH",body:JSON.stringify({decisao:"aprovado"})});toast("Jogo aprovado! Já está na vitrine.");carregarDona();carregarLoja();if(!document.getElementById("view-detalhe").hidden)carregarDetalhe();}
+  try{await api("/api/painel/jogos/"+id+"/revisao",{method:"PATCH",body:JSON.stringify({decisao:"aprovado",aplicar_duplicados:aplicarDuplicados})});toast("Jogo aprovado! Já está na vitrine.");carregarDona();carregarLoja();if(!document.getElementById("view-detalhe").hidden)carregarDetalhe();}
   catch(e){toast(e.message);}
 }
-async function recusarJogo(id){
+async function recusarJogo(id,aplicarDuplicados=false){
   const motivo=prompt("Por que o jogo foi recusado? Escreva o motivo, que o estúdio vai ver:");
   if(motivo===null)return;
   if(!motivo.trim()){toast("Para recusar, escreva o motivo.");return;}
-  try{await api("/api/painel/jogos/"+id+"/revisao",{method:"PATCH",body:JSON.stringify({decisao:"recusado",motivo:motivo.trim()})});toast("Jogo recusado. O estúdio vai ver o motivo.");carregarDona();carregarLoja();if(!document.getElementById("view-detalhe").hidden)carregarDetalhe();}
+  try{await api("/api/painel/jogos/"+id+"/revisao",{method:"PATCH",body:JSON.stringify({decisao:"recusado",motivo:motivo.trim(),aplicar_duplicados:aplicarDuplicados})});toast("Jogo recusado. O estúdio vai ver o motivo.");carregarDona();carregarLoja();if(!document.getElementById("view-detalhe").hidden)carregarDetalhe();}
   catch(e){toast(e.message);}
 }
 async function resolverSaque(id,status){try{await api("/api/painel/saques/"+id,{method:"PATCH",body:JSON.stringify({status})});toast("Saque atualizado.");carregarDona();}catch(e){toast(e.message);}}
