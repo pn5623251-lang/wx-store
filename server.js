@@ -50,6 +50,34 @@ const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\
 const DATABASE_URL = process.env.DATABASE_URL || "";
 const SESSION_SECRET = process.env.SESSION_SECRET || "troque-esta-frase-no-render";
 const DONA_EMAIL = (process.env.DONA_EMAIL || "wxgames.oficial@gmail.com").toLowerCase();
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || DONA_EMAIL).trim().toLowerCase();
+const EMAIL_FROM = process.env.EMAIL_FROM || "";
+const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
+
+// E-mails são auxiliares: uma falha no Resend nunca deve cancelar uma ação da loja.
+async function enviarEmail({ para, assunto, texto }) {
+  if (!RESEND_API_KEY || !EMAIL_FROM || !para) {
+    console.warn("E-mail não enviado: configure RESEND_API_KEY, EMAIL_FROM e destinatário.");
+    return { ok: false, motivo: "configuracao_ausente" };
+  }
+  try {
+    const resposta = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: EMAIL_FROM, to: [para], subject: assunto, text: texto })
+    });
+    const dados = await resposta.json().catch(() => ({}));
+    if (!resposta.ok) {
+      console.error("Resend recusou o e-mail:", resposta.status, dados.message || dados.name || "erro sem detalhe");
+      return { ok: false, motivo: dados.message || `http_${resposta.status}` };
+    }
+    console.log("E-mail enviado pelo Resend:", dados.id || "sem ID");
+    return { ok: true, id: dados.id || null };
+  } catch (erro) {
+    console.error("Falha ao enviar e-mail pelo Resend:", erro.message);
+    return { ok: false, motivo: erro.message };
+  }
+}
 const SAQUE_MINIMO_CENTAVOS = parseInt(process.env.SAQUE_MINIMO_CENTAVOS || "2000", 10); // R$ 20,00
 const VALOR_PLAY_CENTAVOS = 0.5; // R$ 0,005 por play válido = R$ 5,00 a cada 1.000 plays
 const SEGUNDOS_MINIMOS_PLAY = 30;
@@ -649,6 +677,11 @@ app.post("/api/estudios", async (req, res) => {
       "INSERT INTO estudios (nome, email, senha_hash, telefone, sobre, tipo_jogo, site_rede_social, equipe_tamanho, idade, experiencia, marca_registrada, aceito_termos) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, TRUE) RETURNING id, nome, email",
       [nome, email, senhaHash, telefone || null, sobre, tipoJogo, siteRedeSocial, equipeTamanho, idade, experiencia, marcaRegistrada]);
     res.setHeader("Set-Cookie", cookieLogin(r.rows[0].id, aceitouCookiesNoPedido(req)));
+    void enviarEmail({
+      para: ADMIN_EMAIL,
+      assunto: "Novo estúdio cadastrado na WX Store",
+      texto: `Um novo estúdio foi cadastrado e já pode ser consultado no painel da WX Store.\n\nEstúdio: ${r.rows[0].nome}\nE-mail: ${r.rows[0].email}\nID: ${r.rows[0].id}`
+    });
     res.status(201).json({ estudio: r.rows[0] });
   } catch (erro) {
     if (erro.code === "23505") return res.status(409).json({ erro: "Esse e-mail já tem um estúdio. Entre com a senha." });
@@ -920,6 +953,15 @@ app.post("/api/jogos", exigirLogin, protegerUpload, uploadJogo, async (req, res)
 
     await db.query("COMMIT");
     const nomePlataforma = {navegador:"Navegador",windows:"Windows",android:"Android",linux:"Linux"}[plataforma];
+    const cadastroJogo = await db.query("SELECT j.nome, e.nome AS estudio, e.email AS estudio_email FROM jogos j JOIN estudios e ON e.id=j.estudio_id WHERE j.id=$1", [id]);
+    if (cadastroJogo.rows[0]) {
+      const jogo = cadastroJogo.rows[0];
+      void enviarEmail({
+        para: ADMIN_EMAIL,
+        assunto: jogoId ? "Atualização aguardando aprovação na WX Store" : "Novo jogo aguardando aprovação na WX Store",
+        texto: `${jogoId ? "Uma atualização" : "Um novo jogo"} foi enviado para revisão.\n\nJogo: ${jogo.nome}\nEstúdio: ${jogo.estudio}\nE-mail do estúdio: ${jogo.estudio_email}\nVersão enviada: ${numeroVersao}\nPlataforma: ${nomePlataforma}\n\nAcesse o painel da dona para revisar.`
+      });
+    }
     res.status(201).json({ ok: true, jogo_id: id, versao: numeroVersao, plataformas: [nomePlataforma], revisao_status: "em_revisao", aviso: "Seu jogo foi enviado para revisão. Ele aparece na loja depois que a dona aprovar." });
   } catch (erro) {
     await db.query("ROLLBACK").catch(() => {});
@@ -1008,6 +1050,19 @@ app.patch("/api/painel/jogos/:id/revisao", exigirLogin, exigirDona, async (req, 
        RETURNING alvo.id, alvo.nome, alvo.revisao_status`,
       [decisao, motivo, req.estudio.email, req.params.id, aplicarDuplicados]);
     if (!r.rows.length) return res.status(404).json({ erro: "Jogo não encontrado." });
+    const destinatarios = await db.query(
+      "SELECT DISTINCT e.email, e.nome AS estudio, j.nome AS jogo FROM jogos j JOIN estudios e ON e.id=j.estudio_id WHERE j.id = ANY($1::int[])",
+      [r.rows.map(j => j.id)]
+    );
+    for (const destino of destinatarios.rows) {
+      void enviarEmail({
+        para: destino.email,
+        assunto: decisao === "aprovado" ? `Seu jogo foi aprovado: ${destino.jogo}` : `Atualização sobre seu jogo: ${destino.jogo}`,
+        texto: decisao === "aprovado"
+          ? `Olá, ${destino.estudio}!\n\nSeu jogo "${destino.jogo}" foi aprovado e já pode aparecer na vitrine da WX Store.\n\nObrigado por publicar na WX Store!`
+          : `Olá, ${destino.estudio}.\n\nO jogo "${destino.jogo}" foi recusado na revisão da WX Store.\n\nMotivo informado pela equipe: ${motivo}\n\nVocê pode corrigir o jogo e enviar uma nova versão para revisão.`
+      });
+    }
     res.json({ ok: true, jogos: r.rows, quantidade: r.rows.length });
   } catch (erro) { res.status(500).json({ erro: "Não deu para decidir a revisão." }); }
 });
