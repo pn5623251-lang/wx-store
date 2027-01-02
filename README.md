@@ -119,7 +119,7 @@ Preserve os arquivos de configuração e imagens que não receberam alterações
 
 Depois de atualizar o GitHub:
 
-1. Abra o serviço `wx-store` no Render.
+1. Abra o serviço `wx-store-servidor` no Render (nome definido em `render.yaml`).
 2. Confira se as variáveis de ambiente estão configuradas.
 3. Use **Manual Deploy → Deploy latest commit**.
 4. Aguarde a implantação.
