@@ -547,9 +547,10 @@ app.get("/api/jogos/:id/baixar", async (req, res) => {
       const estudio = await estudioDaSessao(req).catch(() => null);
       if (!estudio || (estudio.id !== j.estudio_id && estudio.email.toLowerCase() !== DONA_EMAIL)) return res.status(404).send("Jogo não encontrado.");
     }
-    const r = await db.query("SELECT tipo_arquivo,nome_arquivo,arquivo_zip FROM versoes_jogo WHERE jogo_id=$1 ORDER BY numero DESC LIMIT 1", [req.params.id]);
+    const r = await db.query("SELECT tipo_arquivo,nome_arquivo,arquivo_zip,arquivo_url FROM versoes_jogo WHERE jogo_id=$1 ORDER BY numero DESC LIMIT 1", [req.params.id]);
     if (!r.rows[0] || !["windows","android","linux"].includes(r.rows[0].tipo_arquivo)) return res.status(400).send("Este jogo não é um executável.");
     const v = r.rows[0], nome = String(v.nome_arquivo || "jogo").replace(/[\\r\\n"]/g, "_");
+    if (v.arquivo_url) return res.redirect(302, v.arquivo_url);
     res.setHeader("Content-Type", "application/octet-stream");
     res.setHeader("Content-Disposition", "attachment; filename=\"" + nome + "\"");
     res.setHeader("Content-Length", String(v.arquivo_zip ? v.arquivo_zip.length : 0));
@@ -835,7 +836,8 @@ app.post("/api/jogos", exigirLogin, protegerUpload, uploadJogo, async (req, res)
       return res.status(400).json({ erro: "Marque a declaração de que o jogo não tem conteúdo adulto, violento, ilegal, de ódio ou que engane o jogador." });
     }
     const arquivoJogo = (req.files && req.files.arquivo && req.files.arquivo[0]) || (req.files && req.files.arquivo_gerenciador && req.files.arquivo_gerenciador[0]) || null;
-    if (!arquivoJogo) return res.status(400).json({ erro: "Envie o arquivo do jogo para a plataforma escolhida." });
+    const uploadId = String(req.body.upload_id || "").trim();
+    if (!arquivoJogo && !uploadId) return res.status(400).json({ erro: "Envie o arquivo do jogo para a plataforma escolhida." });
     const plataforma = String(req.body.plataforma || "navegador").toLowerCase();
     const permitidosPorPlataforma = {
       navegador: [[".html","html"],[".zip","zip"]],
@@ -844,13 +846,23 @@ app.post("/api/jogos", exigirLogin, protegerUpload, uploadJogo, async (req, res)
       linux: [[".appimage","linux"],[".deb","linux"],[".rpm","linux"],[".tar.gz","linux"],[".zip","linux"]]
     };
     if (!permitidosPorPlataforma[plataforma]) return res.status(400).json({ erro: "Escolha uma plataforma válida." });
-    const tipo = (permitidosPorPlataforma[plataforma].find(([ext]) => arquivoJogo.originalname.toLowerCase().endsWith(ext)) || [null,null])[1];
-    if (!tipo) return res.status(400).json({ erro: "O arquivo não corresponde à plataforma escolhida." });
-    const limitePlataforma = LIMITES_ARQUIVO_PLATAFORMA[plataforma];
-    if (arquivoJogo.size > limitePlataforma) {
-      const limiteMb = Math.floor(limitePlataforma / (1024 * 1024));
-      return res.status(413).json({ erro: "Este arquivo passa do limite de " + limiteMb + " MB para " + plataforma + "." });
+    let nomeArquivoJogo = arquivoJogo ? arquivoJogo.originalname : "";
+    let tamanhoArquivoJogo = arquivoJogo ? arquivoJogo.size : 0;
+    let urlArquivoJogo = null;
+    if (uploadId) {
+      if (plataforma === "navegador") return res.status(400).json({ erro: "Envios grandes não são usados para navegador." });
+      await migracaoUploads;
+      const up = await db.query("SELECT plataforma,nome_arquivo,arquivo_url,tamanho_bytes FROM uploads_jogos WHERE upload_id=$1 AND estudio_id=$2 AND status=$3", [uploadId, req.estudio.id, "pronto"]);
+      if (!up.rows[0]) return res.status(400).json({ erro: "O envio ainda não foi concluído ou não pertence a este estúdio." });
+      if (up.rows[0].plataforma !== plataforma) return res.status(400).json({ erro: "A plataforma do arquivo não corresponde à publicação." });
+      nomeArquivoJogo = up.rows[0].nome_arquivo;
+      tamanhoArquivoJogo = Number(up.rows[0].tamanho_bytes) || 0;
+      urlArquivoJogo = up.rows[0].arquivo_url;
     }
+    const tipo = (permitidosPorPlataforma[plataforma].find(([ext]) => String(nomeArquivoJogo).toLowerCase().endsWith(ext)) || [null,null])[1];
+    if (!tipo) return res.status(400).json({ erro: "O arquivo não corresponde à plataforma escolhida." });
+    const limitePlataforma = plataforma === "navegador" ? LIMITES_ARQUIVO_PLATAFORMA.navegador : 500 * 1024 * 1024;
+    if (tamanhoArquivoJogo > limitePlataforma) return res.status(413).json({ erro: "Este arquivo passa do limite de 500 MB para " + plataforma + "." });
     function dataUrlImagem(f) {
       if (!f) return null;
       if (f.size > MAX_IMAGEM_BYTES) return "grande";
@@ -898,11 +910,12 @@ app.post("/api/jogos", exigirLogin, protegerUpload, uploadJogo, async (req, res)
     const numeroVersao = Number(v.rows[0].proximo);
     if (arquivoJogo) {
       await db.query(
-        `INSERT INTO versoes_jogo (jogo_id, numero, tipo_arquivo, nome_arquivo, tamanho_bytes, conteudo_html, arquivo_zip)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [id, numeroVersao, tipo, arquivoJogo.originalname, arquivoJogo.size,
-         tipo === "html" ? arquivoJogo.buffer.toString("utf-8") : null,
-         tipo !== "html" ? arquivoJogo.buffer : null]);
+        `INSERT INTO versoes_jogo (jogo_id, numero, tipo_arquivo, nome_arquivo, tamanho_bytes, conteudo_html, arquivo_zip, arquivo_url)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)` ,
+        [id, numeroVersao, tipo, nomeArquivoJogo, tamanhoArquivoJogo,
+         arquivoJogo && tipo === "html" ? arquivoJogo.buffer.toString("utf-8") : null,
+         arquivoJogo && tipo !== "html" ? arquivoJogo.buffer : null, urlArquivoJogo]);
+      if (uploadId) await db.query("UPDATE uploads_jogos SET status=$1, consumido_em=now() WHERE upload_id=$2 AND estudio_id=$3", ["consumido", uploadId, req.estudio.id]);
     }
 
     await db.query("COMMIT");
