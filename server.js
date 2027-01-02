@@ -55,7 +55,7 @@ const EMAIL_FROM = process.env.EMAIL_FROM || "";
 const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
 
 // E-mails são auxiliares: uma falha no Resend nunca deve cancelar uma ação da loja.
-async function enviarEmail({ para, assunto, texto }) {
+async function enviarEmail({ para, assunto, texto, tipo = "automatico" }) {
   if (!RESEND_API_KEY || !EMAIL_FROM || !para) {
     console.warn("E-mail não enviado: configure RESEND_API_KEY, EMAIL_FROM e destinatário.");
     return { ok: false, motivo: "configuracao_ausente" };
@@ -68,14 +68,20 @@ async function enviarEmail({ para, assunto, texto }) {
     });
     const dados = await resposta.json().catch(() => ({}));
     if (!resposta.ok) {
-      console.error("Resend recusou o e-mail:", resposta.status, dados.message || dados.name || "erro sem detalhe");
-      return { ok: false, motivo: dados.message || `http_${resposta.status}` };
+      const resultado = { ok: false, motivo: dados.message || dados.name || `http_${resposta.status}` };
+      console.error("Resend recusou o e-mail:", resposta.status, resultado.motivo);
+      await registrarEmailLog({ para, assunto, tipo, ...resultado });
+      return resultado;
     }
+    const resultado = { ok: true, id: dados.id || null };
     console.log("E-mail enviado pelo Resend:", dados.id || "sem ID");
-    return { ok: true, id: dados.id || null };
+    await registrarEmailLog({ para, assunto, ...resultado });
+    return resultado;
   } catch (erro) {
     console.error("Falha ao enviar e-mail pelo Resend:", erro.message);
-    return { ok: false, motivo: erro.message };
+    const resultado = { ok: false, motivo: erro.message };
+    await registrarEmailLog({ para, assunto, ...resultado });
+    return resultado;
   }
 }
 const SAQUE_MINIMO_CENTAVOS = parseInt(process.env.SAQUE_MINIMO_CENTAVOS || "2000", 10); // R$ 20,00
@@ -115,6 +121,29 @@ const migracaoUploads = pool
       .then(() => pool.query("CREATE INDEX IF NOT EXISTS idx_uploads_jogos_estudio ON uploads_jogos (estudio_id, criado_em DESC)"))
       .catch((erro) => { console.error("Falha na migração dos uploads grandes:", erro.message); throw erro; })
   : Promise.resolve();
+const migracaoEmails = pool
+  ? pool.query(`CREATE TABLE IF NOT EXISTS email_logs (
+      id BIGSERIAL PRIMARY KEY,
+      tipo TEXT NOT NULL,
+      destinatario TEXT NOT NULL,
+      assunto TEXT NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('enviado','falhou')),
+      provider_id TEXT,
+      erro TEXT,
+      criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+    )`).then(() => pool.query("CREATE INDEX IF NOT EXISTS idx_email_logs_criado ON email_logs (criado_em DESC)"))
+    .catch((erro) => { console.error("Falha na migração do histórico de e-mails:", erro.message); throw erro; })
+  : Promise.resolve();
+async function registrarEmailLog(dados) {
+  if (!pool) return;
+  try {
+    await migracaoEmails;
+    await pool.query(
+      "INSERT INTO email_logs (tipo,destinatario,assunto,status,provider_id,erro) VALUES ($1,$2,$3,$4,$5,$6)",
+      [dados.tipo || "automatico", dados.para, dados.assunto, dados.ok ? "enviado" : "falhou", dados.id || null, dados.motivo || null]
+    );
+  } catch (erro) { console.error("Não foi possível registrar o histórico de e-mail:", erro.message); }
+}
 function bancoOuErro(res) {
   if (!pool) {
     res.status(503).json({ erro: "Banco de dados não configurado. Coloque DATABASE_URL nas variáveis do Render." });
@@ -989,6 +1018,38 @@ app.get("/api/painel/estudios", exigirLogin, exigirDona, async (req, res) => {
        FROM estudios e ORDER BY e.criado_em DESC`);
     res.json({ estudios: r.rows });
   } catch (erro) { res.status(500).json({ erro: "Não deu para listar os estúdios." }); }
+});
+
+app.get("/api/painel/emails", exigirLogin, exigirDona, async (req, res) => {
+  const db = bancoOuErro(res); if (!db) return;
+  try {
+    await migracaoEmails;
+    const r = await db.query("SELECT id,tipo,destinatario,assunto,status,provider_id,erro,criado_em FROM email_logs ORDER BY criado_em DESC LIMIT 100");
+    res.json({ emails: r.rows });
+  } catch (erro) { res.status(500).json({ erro: "Não deu para carregar o histórico de e-mails." }); }
+});
+
+app.post("/api/painel/emails", exigirLogin, exigirDona, async (req, res) => {
+  const db = bancoOuErro(res); if (!db) return;
+  const estudioId = Number(req.body.estudio_id);
+  const assunto = String(req.body.assunto || "").trim().slice(0, 160);
+  const texto = String(req.body.mensagem || "").trim().slice(0, 8000);
+  if (!Number.isInteger(estudioId) || estudioId <= 0 || !assunto || !texto) {
+    return res.status(400).json({ erro: "Escolha um estúdio e preencha o assunto e a mensagem." });
+  }
+  try {
+    const r = await db.query("SELECT email,nome FROM estudios WHERE id=$1", [estudioId]);
+    if (!r.rows.length) return res.status(404).json({ erro: "Estúdio não encontrado." });
+    const destino = r.rows[0];
+    const resultado = await enviarEmail({
+      para: destino.email,
+      assunto,
+      texto: `Olá, ${destino.nome}!\\n\\n${texto}\\n\\nWX Store`,
+      tipo: "manual"
+    });
+    if (!resultado.ok) return res.status(502).json({ erro: "O Resend não confirmou o envio: " + (resultado.motivo || "falha desconhecida") });
+    res.json({ ok: true, destinatario: destino.email });
+  } catch (erro) { res.status(500).json({ erro: "Não foi possível enviar o comunicado." }); }
 });
 
 app.get("/api/painel/saques", exigirLogin, exigirDona, async (req, res) => {
